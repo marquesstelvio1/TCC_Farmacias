@@ -1,17 +1,20 @@
+import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
 import { routes } from './routes';
 import { pool } from './db';
-
-dotenv.config();
+import { requestLogger } from './middleware/requestLogger';
+import { errorHandler } from './middleware/errorHandler';
+import { logger } from './utils/logger';
 
 const app = express();
 const port = process.env.PORT || 3000;
 
 app.use(cors());
 app.use(express.json());
+app.use(requestLogger);
 app.use('/api', routes);
+app.use(errorHandler);
 
 // Health check do banco de dados
 app.get('/api/health/db', async (req, res) => {
@@ -19,6 +22,7 @@ app.get('/api/health/db', async (req, res) => {
     await pool.query('SELECT 1 as test');
     res.json({ status: 'ok', database: 'connected' });
   } catch (error: any) {
+    logger.error('Health check DB falhou', error);
     res.status(500).json({ status: 'error', database: 'disconnected', error: error.message });
   }
 });
@@ -27,5 +31,5 @@ app.get('/api/health/db', async (req, res) => {
 export { pool };
 
 app.listen(port, () => {
-  console.log(`Servidor rodando em http://localhost:${port}`);
+  logger.info(`Servidor rodando em http://localhost:${port} (LOG_LEVEL=${process.env.LOG_LEVEL || 'auto'})`);
 });

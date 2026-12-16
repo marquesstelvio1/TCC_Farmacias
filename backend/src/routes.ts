@@ -7,6 +7,7 @@ import { entregasRoutes } from './modules/entregas/routes';
 import { farmaciasRoutes } from './modules/farmacias/routes';
 import { adminRoutes } from './modules/admin/routes';
 import { healthRoutes } from './health/routes';
+import { chatbotRoutes } from './modules/chatbot/routes';
 
 export const routes = Router();
 
@@ -18,3 +19,4 @@ routes.use('/pagamentos', pagamentosRoutes);
 routes.use('/entregas', entregasRoutes);
 routes.use('/farmacias', farmaciasRoutes);
 routes.use('/admin', adminRoutes);
+routes.use('/chatbot', chatbotRoutes);
