@@ -51,6 +51,9 @@ yarn-debug.log*
 yarn-error.log*
 lerna-debug.log*
 
+# Uploads de utilizadores (logos de marcas etc.)
+uploads/
+
 # Windows artifacts
 nul
 Thumbs.db

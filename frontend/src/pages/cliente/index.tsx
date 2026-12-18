@@ -29,6 +29,8 @@ const LightGrayBg = '#f8f9f8';
 export default function ClientePage() {
   const [isMobile, setIsMobile] = useState(true);
   const [isDesktop, setIsDesktop] = useState(false);
+  const [carrinho, setCarrinho] = useState<number>(0);
+  const [carrinhoOpen, setCarrinhoOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
@@ -49,8 +51,13 @@ export default function ClientePage() {
       {isMobile && (
         <header className="p-4 flex items-center justify-between">
           <h1 className="text-2xl font-bold" style={{ color: PrimaryGreen }}>cuida+</h1>
-          <button className="p-2 rounded-full bg-green-50 hover:bg-green-100 transition-colors" style={{ color: PrimaryGreen }}>
+          <button onClick={() => setCarrinhoOpen(true)} className="p-2 rounded-full bg-green-50 hover:bg-green-100 transition-colors relative" style={{ color: PrimaryGreen }}>
             <ShoppingCart size={24} />
+            {carrinho > 0 && (
+              <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center">
+                {carrinho}
+              </span>
+            )}
           </button>
         </header>
       )}
@@ -163,7 +170,7 @@ export default function ClientePage() {
             <p className="text-xs text-gray-500 mb-2">30 comprimidos</p>
             <div className="flex items-center justify-between">
               <span className="font-bold" style={{ color: PrimaryGreen }}>€ 8,49</span>
-              <button className="w-8 h-8 rounded-full flex items-center justify-center text-white hover:opacity-90 transition-opacity" style={{ backgroundColor: PrimaryGreen }}>
+              <button onClick={() => setCarrinho(carrinho + 1)} className="w-8 h-8 rounded-full flex items-center justify-center text-white hover:opacity-90 transition-opacity" style={{ backgroundColor: PrimaryGreen }}>
                 <Plus size={20} />
               </button>
             </div>
@@ -177,7 +184,7 @@ export default function ClientePage() {
             <p className="text-xs text-gray-500 mb-2">Pele seca - 50 ml</p>
             <div className="flex items-center justify-between">
               <span className="font-bold" style={{ color: PrimaryGreen }}>€ 5,90</span>
-              <button className="w-8 h-8 rounded-full flex items-center justify-center text-white hover:opacity-90 transition-opacity" style={{ backgroundColor: PrimaryGreen }}>
+              <button onClick={() => setCarrinho(carrinho + 1)} className="w-8 h-8 rounded-full flex items-center justify-center text-white hover:opacity-90 transition-opacity" style={{ backgroundColor: PrimaryGreen }}>
                 <Plus size={20} />
               </button>
             </div>
@@ -206,7 +213,7 @@ export default function ClientePage() {
                 <span className="font-bold text-sm" style={{ color: PrimaryGreen }}>€ 14,40</span>
                 <span className="text-xs text-gray-400 line-through">€ 17,90</span>
               </div>
-              <button className="w-full py-2 rounded-full text-white text-sm font-semibold hover:opacity-90 transition-opacity" style={{ backgroundColor: PrimaryGreen }}>
+              <button onClick={() => setCarrinho(carrinho + 1)} className="w-full py-2 rounded-full text-white text-sm font-semibold hover:opacity-90 transition-opacity" style={{ backgroundColor: PrimaryGreen }}>
                 Adicionar
               </button>
             </div>
@@ -223,7 +230,7 @@ export default function ClientePage() {
                 <span className="font-bold text-sm" style={{ color: PrimaryGreen }}>€ 9,90</span>
                 <span className="text-xs text-gray-400 line-through">€ 12,40</span>
               </div>
-              <button className="w-full py-2 rounded-full text-white text-sm font-semibold hover:opacity-90 transition-opacity" style={{ backgroundColor: PrimaryGreen }}>
+              <button onClick={() => setCarrinho(carrinho + 1)} className="w-full py-2 rounded-full text-white text-sm font-semibold hover:opacity-90 transition-opacity" style={{ backgroundColor: PrimaryGreen }}>
                 Adicionar
               </button>
             </div>
@@ -240,7 +247,7 @@ export default function ClientePage() {
                 <span className="font-bold text-sm" style={{ color: PrimaryGreen }}>€ 4,99</span>
                 <span className="text-xs text-gray-400 line-through">€ 6,24</span>
               </div>
-              <button className="w-full py-2 rounded-full text-white text-sm font-semibold hover:opacity-90 transition-opacity" style={{ backgroundColor: PrimaryGreen }}>
+              <button onClick={() => setCarrinho(carrinho + 1)} className="w-full py-2 rounded-full text-white text-sm font-semibold hover:opacity-90 transition-opacity" style={{ backgroundColor: PrimaryGreen }}>
                 Adicionar
               </button>
             </div>
@@ -260,7 +267,7 @@ export default function ClientePage() {
                 <span className="font-bold text-sm" style={{ color: PrimaryGreen }}>€ 14,40</span>
                 <span className="text-xs text-gray-400 line-through">€ 17,90</span>
               </div>
-              <button className="w-full py-2 rounded-full text-white text-sm font-semibold hover:opacity-90 transition-opacity" style={{ backgroundColor: PrimaryGreen }}>
+              <button onClick={() => setCarrinho(carrinho + 1)} className="w-full py-2 rounded-full text-white text-sm font-semibold hover:opacity-90 transition-opacity" style={{ backgroundColor: PrimaryGreen }}>
                 Adicionar
               </button>
             </div>
@@ -277,7 +284,7 @@ export default function ClientePage() {
                 <span className="font-bold text-sm" style={{ color: PrimaryGreen }}>€ 9,90</span>
                 <span className="text-xs text-gray-400 line-through">€ 12,40</span>
               </div>
-              <button className="w-full py-2 rounded-full text-white text-sm font-semibold hover:opacity-90 transition-opacity" style={{ backgroundColor: PrimaryGreen }}>
+              <button onClick={() => setCarrinho(carrinho + 1)} className="w-full py-2 rounded-full text-white text-sm font-semibold hover:opacity-90 transition-opacity" style={{ backgroundColor: PrimaryGreen }}>
                 Adicionar
               </button>
             </div>
@@ -294,7 +301,7 @@ export default function ClientePage() {
                 <span className="font-bold text-sm" style={{ color: PrimaryGreen }}>€ 4,99</span>
                 <span className="text-xs text-gray-400 line-through">€ 6,24</span>
               </div>
-              <button className="w-full py-2 rounded-full text-white text-sm font-semibold hover:opacity-90 transition-opacity" style={{ backgroundColor: PrimaryGreen }}>
+              <button onClick={() => setCarrinho(carrinho + 1)} className="w-full py-2 rounded-full text-white text-sm font-semibold hover:opacity-90 transition-opacity" style={{ backgroundColor: PrimaryGreen }}>
                 Adicionar
               </button>
             </div>

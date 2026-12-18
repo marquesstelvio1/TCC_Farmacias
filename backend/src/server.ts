@@ -5,6 +5,7 @@ import { routes } from './routes';
 import { pool } from './db';
 import { requestLogger } from './middleware/requestLogger';
 import { errorHandler } from './middleware/errorHandler';
+import { UPLOADS_DIR } from './middleware/upload';
 import { logger } from './utils/logger';
 
 const app = express();
@@ -13,6 +14,8 @@ const port = process.env.PORT || 3000;
 app.use(cors());
 app.use(express.json());
 app.use(requestLogger);
+// Logos/marcas carregadas — servidas em /api/uploads/... (frontend usa o proxy /api)
+app.use('/api/uploads', express.static(UPLOADS_DIR, { index: false, dotfiles: 'deny' }));
 app.use('/api', routes);
 app.use(errorHandler);
 

@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { OCRService } from './services/ocrService';
 import { AIServiceFactory } from './services/aiService';
+import { logger } from '../../utils/logger';
 
 let ocrService: OCRService | null = null;
 const getOcrService = () => (ocrService ??= new OCRService());
@@ -49,7 +50,7 @@ Use português brasileiro em todas as respostas.`;
         }
       });
     } catch (error: any) {
-      console.error('Erro no chat:', error);
+      logger.error('Erro no chat', error);
       res.status(500).json({
         error: 'Erro interno do servidor',
         details: error.message
@@ -81,7 +82,7 @@ Use português brasileiro em todas as respostas.`;
         data: result
       });
     } catch (error: any) {
-      console.error('Erro na extração de texto:', error);
+      logger.error('Erro na extração de texto', error);
       res.status(500).json({
         error: 'Erro ao extrair texto',
         details: error.message
@@ -110,7 +111,7 @@ Use português brasileiro em todas as respostas.`;
         data: result
       });
     } catch (error: any) {
-      console.error('Erro na extração estruturada:', error);
+      logger.error('Erro na extração estruturada', error);
       res.status(500).json({
         error: 'Erro ao extrair dados estruturados',
         details: error.message
@@ -135,7 +136,7 @@ Use português brasileiro em todas as respostas.`;
         text: text.substring(0, 100) + (text.length > 100 ? '...' : '')
       });
     } catch (error: any) {
-      console.error('Erro na detecção de idioma:', error);
+      logger.error('Erro na detecção de idioma', error);
       res.status(500).json({
         error: 'Erro ao detectar idioma',
         details: error.message

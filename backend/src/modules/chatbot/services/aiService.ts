@@ -17,6 +17,22 @@ export interface OCRResult {
 const GEMINI_API_KEY = process.env.GOOGLE_API_KEY;
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
 
+/** Retry para erros transitórios (429/503/demanda alta) — o Gemini responde 503 com frequência. */
+async function withRetry<T>(fn: () => Promise<T>, tentativas = 3): Promise<T> {
+  let lastErr: any;
+  for (let i = 0; i < tentativas; i++) {
+    try {
+      return await fn();
+    } catch (err: any) {
+      lastErr = err;
+      const transient = /503|429|overloaded|ECONNRESET|ETIMEDOUT|timeout/i.test(String(err?.message || ''));
+      if (!transient || i === tentativas - 1) throw err;
+      await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
+    }
+  }
+  throw lastErr;
+}
+
 class GeminiService implements AIProvider {
   private genAI: GoogleGenerativeAI;
   private model: any;
@@ -26,9 +42,11 @@ class GeminiService implements AIProvider {
     if (!GEMINI_API_KEY) {
       throw new Error('GOOGLE_API_KEY não configurado');
     }
+    // Modelos antigos (gemini-pro) descontinuados; 3.8-flash instável (503). Override via env GEMINI_MODEL
+    const modelName = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
     this.genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
-    this.model = this.genAI.getGenerativeModel({ model: 'gemini-pro' });
-    this.visionModel = this.genAI.getGenerativeModel({ model: 'gemini-pro-vision' });
+    this.model = this.genAI.getGenerativeModel({ model: modelName });
+    this.visionModel = this.genAI.getGenerativeModel({ model: modelName });
   }
 
   async generateResponse(prompt: string, systemPrompt?: string): Promise<string> {
@@ -36,12 +54,13 @@ class GeminiService implements AIProvider {
       { role: 'user', parts: [{ text: prompt }] }
     ];
 
-    const result = await this.model.generateContent({
-      contents,
-      systemInstruction: systemPrompt
+    return withRetry(async () => {
+      const result = await this.model.generateContent({
+        contents,
+        systemInstruction: systemPrompt
+      });
+      return result.response.text();
     });
-
-    return result.response.text();
   }
 
   async extractStructuredData(text: string, schema: any): Promise<any> {
@@ -96,15 +115,17 @@ class AnthropicService implements AIProvider {
   }
 
   async generateResponse(prompt: string, systemPrompt?: string): Promise<string> {
-    const message = await this.client.messages.create({
-      model: 'claude-3-5-haiku-20241022',
-      max_tokens: 4000,
-      system: systemPrompt,
-      messages: [{ role: 'user', content: prompt }]
-    });
+    return withRetry(async () => {
+      const message = await this.client.messages.create({
+        model: 'claude-3-5-haiku-20241022',
+        max_tokens: 4000,
+        system: systemPrompt,
+        messages: [{ role: 'user', content: prompt }]
+      });
 
-    const content = message.content[0];
-    return content.type === 'text' ? content.text : '';
+      const content = message.content[0];
+      return content.type === 'text' ? content.text : '';
+    });
   }
 
   async extractStructuredData(text: string, schema: any): Promise<any> {

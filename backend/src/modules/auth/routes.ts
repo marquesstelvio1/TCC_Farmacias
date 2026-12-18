@@ -83,4 +83,40 @@ router.post('/login', async (req, res) => {
   }
 });
 
+// Registro público (estafetas) — clientes podem ser adicionados via admin depois
+router.post('/register', async (req, res) => {
+  try {
+    const { nome, email, senha, telefone, tipo } = req.body;
+
+    if (!nome || !email || !senha) {
+      return res.status(400).json({ error: 'Nome, email e senha são obrigatórios' });
+    }
+
+    // Só permite registro de estafetas via endpoint público
+    if (tipo && tipo !== 'estafeta') {
+      return res.status(400).json({ error: 'Tipo não permitido para registro público' });
+    }
+
+    const tipoFinal = tipo || 'estafeta';
+
+    const hashedPassword = await bcrypt.hash(senha, 12);
+
+    const result = await pool.query(
+      `INSERT INTO usuarios (nome, email, senha, telefone, tipo, ativo)
+       VALUES ($1, $2, $3, $4, $5, true)
+       RETURNING id, nome, email, telefone, tipo, ativo, criado_em`,
+      [nome, email, hashedPassword, telefone || null, tipoFinal]
+    );
+
+    logger.info(`Registro público efetuado (id=${result.rows[0].id}, tipo=${tipoFinal})`);
+    res.status(201).json(result.rows[0]);
+  } catch (error: any) {
+    if (error.code === '23505') {
+      return res.status(400).json({ error: 'Email já cadastrado' });
+    }
+    logger.error('Erro no registro', error);
+    res.status(500).json({ error: 'Erro ao registrar usuário' });
+  }
+});
+
 export { router as authRoutes };

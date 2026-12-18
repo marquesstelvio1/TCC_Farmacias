@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState } from 'react';
 
 interface AuthContextType {
   token: string | null;
@@ -17,25 +17,20 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [token, setToken] = useState<string | null>(null);
-  const [usuario, setUsuario] = useState<any>(null);
+  const [token, setToken] = useState<string | null>(() => localStorage.getItem('admin_token'));
+  const [usuario, setUsuario] = useState<any>(() => {
+    const saved = localStorage.getItem('admin_usuario');
+    if (!saved) return null;
+    try {
+      return JSON.parse(saved);
+    } catch {
+      localStorage.removeItem('admin_token');
+      localStorage.removeItem('admin_usuario');
+      return null;
+    }
+  });
 
   const isAdmin = usuario?.tipo === 'admin' || usuario?.tipo === 'superadmin';
-
-  useEffect(() => {
-    const savedToken = localStorage.getItem('admin_token');
-    const savedUsuario = localStorage.getItem('admin_usuario');
-
-    if (savedToken && savedUsuario) {
-      try {
-        setToken(savedToken);
-        setUsuario(JSON.parse(savedUsuario));
-      } catch (err) {
-        localStorage.removeItem('admin_token');
-        localStorage.removeItem('admin_usuario');
-      }
-    }
-  }, []);
 
   const login = (newToken: string, newUsuario: any) => {
     setToken(newToken);

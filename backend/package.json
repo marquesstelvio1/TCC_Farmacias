@@ -26,7 +26,8 @@
     "nodemailer": "^6.9.4",
     "pdfkit": "^0.15.0",
     "pg": "^8.23.1",
-    "qrcode": "^1.5.3"
+    "qrcode": "^1.5.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/bcrypt": "^5.0.2",

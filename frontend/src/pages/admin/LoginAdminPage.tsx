@@ -1,11 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react';
 
 export default function LoginAdminPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const sessaoExpirada = searchParams.get('expirada') === '1';
   const [email, setEmail] = useState('admin@cuida.app');
   const [senha, setSenha] = useState('');
+  const [mostrarSenha, setMostrarSenha] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const { login, isAdmin } = useAuth();
@@ -14,16 +18,16 @@ export default function LoginAdminPage() {
     if (isAdmin) navigate('/admin/dashboard', { replace: true });
   }, [isAdmin, navigate]);
 
-  const handleLogin = async () => {
+  const handleLogin = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     setLoading(true);
     setError('');
 
     try {
+      // fetch puro (sem tratamento de 401): 401 aqui é senha errada, não sessão expirada
       const response = await fetch('/api/auth/login', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, senha }),
       });
 
@@ -42,122 +46,128 @@ export default function LoginAdminPage() {
     }
   };
 
+  const inputClass =
+    'w-full px-4 py-3 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors';
+
   return (
-    <div className="min-h-screen bg-blue-50">
-      <div className="flex flex-col md:flex-row h-screen">
-        {/* Left Side - Blue Background with Logo */}
-        <div className="w-full md:w-1/2 bg-blue-800 text-white p-16 flex flex-col items-center justify-center">
-          <div className="max-w-md">
-            <div className="flex justify-center mb-6">
-              <svg className="w-24 h-24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M12 2C7.586 2 4 5.586 4 10C4 14.414 7.586 18 12 18C16.414 18 20 14.414 20 10C20 5.586 16.414 2 12 2Z" fill="currentColor"/>
-                <path d="M12 6C8.133 6 6 8.133 6 10C6 11.867 8.133 14 10 14C11.867 14 14 11.867 14 12C14 8.133 11.867 6 10 6Z" fill="currentColor"/>
-              </svg>
-            </div>
-            <h1 className="text-4xl font-bold text-center mb-6">cuida+ Admin</h1>
-            <p className="text-xl text-center mb-8">
-              Gerencie a rede cuida+ com segurança, agilidade e
-              <br className="hidden md:inline-block" />
-              inteligência baseada em dados.
+    <div className="min-h-screen bg-[#F4F6F5] flex flex-col lg:flex-row">
+      {/* ===== Painel lateral (marca) ===== */}
+      <div className="hidden lg:flex lg:w-[45%] bg-[#0F2E23] relative flex-col p-12 overflow-hidden">
+        {/* decoração */}
+        <div className="absolute -top-32 -right-32 w-96 h-96 rounded-full bg-[#16A34A] opacity-10 blur-2xl pointer-events-none" />
+        <div className="absolute -bottom-40 -left-24 w-96 h-96 rounded-full bg-[#4ADE80] opacity-10 blur-2xl pointer-events-none" />
+
+        <div className="relative flex flex-col h-full">
+          <img src="/cuida-logo-white.png?v=1" alt="cuida+" className="h-8 w-auto self-start mb-12" />
+
+          <div className="flex-1">
+            <h1 className="text-3xl xl:text-4xl font-bold text-white leading-tight">
+              A gestão da rede cuida+
+              <br />
+              num só painel.
+            </h1>
+            <p className="text-[#9DBFB2] mt-4 max-w-md">
+              Encomendas, farmácias, utilizadores e análise de operações com apoio de
+              inteligência artificial.
             </p>
+
+            <div className="mt-8 space-y-3">
+              {['Visão geral da rede em tempo real', 'Relatórios e chat com IA', 'Gestão de farmácias e utilizadores'].map(
+                (item) => (
+                  <p key={item} className="flex items-center gap-2.5 text-sm text-[#C7DCD5]">
+                    <ShieldCheck size={16} className="text-[#4ADE80] shrink-0" />
+                    {item}
+                  </p>
+                )
+              )}
+            </div>
           </div>
+
+          <p className="text-xs text-[#8FB3A8] mt-12">© 2026 cuida+ · acesso restrito a administradores</p>
         </div>
+      </div>
 
-        {/* Right Side - Login Form */}
-        <div className="w-full md:w-1/2 bg-white p-16 flex flex-col items-center justify-center">
-          <div className="w-full max-w-md">
-            <div className="mb-6">
-              <h2 className="text-2xl font-bold text-gray-800 mb-2">Autenticação</h2>
-              <p className="text-gray-600 mb-4">Insira seus dados para validar o acesso ao painel central.</p>
+      {/* ===== Formulário ===== */}
+      <div className="flex-1 min-w-0 flex items-center justify-center px-5 py-8 lg:py-12">
+        <div className="w-full max-w-md">
+          <img src="/cuida-logo.png?v=1" alt="cuida+" className="h-9 w-auto lg:hidden mb-6" />
+
+          <p className="text-xs font-semibold tracking-widest text-emerald-600 uppercase mb-1">
+            Área administrativa
+          </p>
+          <h2 className="text-2xl font-bold text-gray-900">Entrar no painel</h2>
+          <p className="text-sm text-gray-500 mt-1 mb-6">
+            Insira as suas credenciais para aceder ao painel central.
+          </p>
+
+          {sessaoExpirada && (
+            <div role="status" className="bg-amber-50 border border-amber-200 text-amber-800 text-sm mb-4 p-3 rounded-lg">
+              Sessão expirada. Faça login novamente para continuar.
+            </div>
+          )}
+
+          {error && (
+            <div role="alert" className="bg-red-50 border border-red-200 text-red-700 text-sm mb-4 p-3 rounded-lg">
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div>
+              <label htmlFor="email" className="block text-xs font-semibold text-gray-600 uppercase mb-1.5">
+                E-mail
+              </label>
+              <input
+                id="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className={inputClass}
+                placeholder="admin@cuida.app"
+                autoComplete="email"
+                required
+              />
             </div>
 
-            <div className="flex flex-col space-y-4">
-              <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-1">E-MAIL CORPORATIVO</label>
+            <div>
+              <label htmlFor="senha" className="block text-xs font-semibold text-gray-600 uppercase mb-1.5">
+                Palavra-passe
+              </label>
+              <div className="relative">
                 <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="admin@cuida.app"
-                  autoComplete="email"
+                  id="senha"
+                  type={mostrarSenha ? 'text' : 'password'}
+                  value={senha}
+                  onChange={(e) => setSenha(e.target.value)}
+                  className={`${inputClass} pr-11`}
+                  placeholder="••••••••"
+                  autoComplete="current-password"
+                  required
                 />
+                <button
+                  type="button"
+                  onClick={() => setMostrarSenha((v) => !v)}
+                  aria-label={mostrarSenha ? 'Ocultar palavra-passe' : 'Mostrar palavra-passe'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-gray-500 hover:text-gray-700 rounded"
+                >
+                  {mostrarSenha ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
               </div>
-
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-gray-700 mb-1">PALAVRA-PASSE</label>
-                <div className="flex items-center">
-                  <input
-                    type="password"
-                    value={senha}
-                    onChange={(e) => setSenha(e.target.value)}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="••••••••"
-                    autoComplete="current-password"
-                  />
-                  <button type="button" className="ml-2">
-                    <svg
-                      className="h-5 w-5 text-gray-500"
-                      xmlns="http://www.w3.org/2000/svg"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                        d="M17 8m1 4a4 4 0 11-8 0 4 4 0 018 0z"
-                      />
-                    </svg>
-                  </button>
-                  <button type="button" className="ml-2">
-                    <svg
-                      className="h-5 w-5 text-gray-400"
-                      xmlns="http://www.w3.org/2000/svg"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                        d="M12 15v2m0 0l-3-3m3-3 3 3m-6 6h2a2 2 0 002 2v2"
-                      />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex items-center mb-6">
-                <input
-                  type="checkbox"
-                  id="rememberMe"
-                  className="form-checkbox h-4 w-4"
-                  defaultChecked
-                />
-                <label className="ml-2 block text-sm text-gray-700" htmlFor="rememberMe">
-                  MANTENHA-ME CONECTADO
-                </label>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleLogin}
-                className="w-full bg-blue-600 text-white py-3 rounded-md font-bold hover:bg-blue-700 transition-colors"
-                disabled={loading}
-              >
-                {loading ? 'Acessando...' : 'ACESSAR SISTEMA MASTER'}
-              </button>
             </div>
 
-            {error && (
-              <div className="bg-red-50 border border-red-200 text-red-700 text-sm mt-4 p-3 rounded-md">
-                {error}
-              </div>
-            )}
-          </div>
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-lg font-semibold text-sm transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+            >
+              {loading && <Loader2 size={16} className="animate-spin" />}
+              {loading ? 'A entrar...' : 'Entrar'}
+            </button>
+          </form>
+
+          <p className="text-xs text-gray-500 text-center mt-6">
+            Protegido por autenticação · equipa cuida+
+          </p>
         </div>
       </div>
     </div>

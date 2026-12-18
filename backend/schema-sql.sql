@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS usuarios (
 );
 
 -- Tabela: farmacias
+-- `cnpj` guarda o NIF de Angola (10 dígitos) — nome legado mantido por compatibilidade
 CREATE TABLE IF NOT EXISTS farmacias (
   id SERIAL PRIMARY KEY,
   nome VARCHAR(255) NOT NULL,
@@ -25,8 +26,12 @@ CREATE TABLE IF NOT EXISTS farmacias (
   cep VARCHAR(9) NOT NULL,
   telefone VARCHAR(20),
   email VARCHAR(255),
+  responsavel VARCHAR(120),
+  estado VARCHAR(20) NOT NULL DEFAULT 'em_analise'
+    CHECK (estado IN ('ativa', 'em_analise', 'inativa')),
   ativa BOOLEAN DEFAULT true,
-  criado_em TIMESTAMP DEFAULT NOW()
+  criado_em TIMESTAMP DEFAULT NOW(),
+  atualizado_em TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
 -- Tabela: produtos

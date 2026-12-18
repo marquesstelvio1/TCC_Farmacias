@@ -7,6 +7,13 @@ import LoginAdminPage from '../pages/admin/LoginAdminPage';
 import DashboardAdminPage from '../pages/admin/DashboardAdminPage';
 import UsuariosAdminPage from '../pages/admin/UsuariosAdminPage';
 import FarmaciasAdminPage from '../pages/admin/FarmaciasAdminPage';
+import EstafetasAdminPage from '../pages/admin/EstafetasAdminPage';
+import FinancasAdminPage from '../pages/admin/FinancasAdminPage';
+import MarcasAdminPage from '../pages/admin/MarcasAdminPage';
+import LoginEstafetaPage from '../pages/estafeta/LoginEstafetaPage';
+import RegistroEstafetaPage from '../pages/estafeta/RegistroEstafetaPage';
+import AcompanhamentoAdminPage from '../pages/admin/AcompanhamentoAdminPage';
+import AdminLayout from '../pages/admin/AdminLayout';
 
 // Protected route for admin pages
 function AdminProtectedRoute() {
@@ -24,14 +31,22 @@ export default function AppRoutes() {
       <Route path="/cliente" element={<ClientePage />} />
       <Route path="/farmacia" element={<div>Página Farmácia</div>} />
       <Route path="/estafeta" element={<div>Página Estafeta</div>} />
+      <Route path="/estafeta/login" element={<LoginEstafetaPage />} />
+      <Route path="/estafeta/registro" element={<RegistroEstafetaPage />} />
       <Route path="/chatbot" element={<ChatbotPage />} />
       {/* Admin routes */}
       <Route path="/admin/login" element={<LoginAdminPage />} />
       <Route element={<AdminProtectedRoute />}>
-        <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
-        <Route path="/admin/dashboard" element={<DashboardAdminPage />} />
-        <Route path="/admin/usuarios" element={<UsuariosAdminPage />} />
-        <Route path="/admin/farmacias" element={<FarmaciasAdminPage />} />
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<Navigate to="/admin/dashboard" replace />} />
+          <Route path="dashboard" element={<DashboardAdminPage />} />
+          <Route path="usuarios" element={<UsuariosAdminPage />} />
+          <Route path="farmacias" element={<FarmaciasAdminPage />} />
+          <Route path="estafetas" element={<EstafetasAdminPage />} />
+          <Route path="financas" element={<FinancasAdminPage />} />
+          <Route path="marcas" element={<MarcasAdminPage />} />
+          <Route path="acompanhamento" element={<AcompanhamentoAdminPage />} />
+        </Route>
       </Route>
     </Routes>
   );

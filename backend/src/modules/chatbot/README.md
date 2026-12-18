@@ -77,7 +77,7 @@ Extrai dados estruturados
 
 ```json
 {
-  "text": "Produto: Paracetamol 500mg - R$ 25,90",
+  "text": "Produto: Paracetamol 500mg - 1.800 Kz",
   "schema": {
     "produto": "string",
     "concentracao": "string",
