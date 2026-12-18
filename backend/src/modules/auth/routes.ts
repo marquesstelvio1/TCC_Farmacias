@@ -63,7 +63,7 @@ router.post('/login', async (req, res) => {
     const token = jwt.sign(
       { id: usuario.id, email: usuario.email, tipo: usuario.tipo },
       jwtSecret,
-      { expiresIn: (process.env.JWT_EXPIRES_IN || '15m') as jwt.SignOptions['expiresIn'] }
+      { expiresIn: (process.env.JWT_EXPIRES_IN || '12h') as jwt.SignOptions['expiresIn'] }
     );
     logger.info(`login efetuado com sucesso (user=${usuario.id}, tipo=${usuario.tipo})`);
 

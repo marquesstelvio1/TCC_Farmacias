@@ -27,6 +27,35 @@
 
 ## Planeado
 
+### Sessões JWT mais longas (12h)
+- **Início:** 2026-12-18
+- **Conclusão:** 2026-12-18
+- **Estado:** concluído
+- **Ficheiros:** backend/src/modules/auth/routes.ts, backend/.env, backend/.env.example
+- [x] `JWT_EXPIRES_IN=12h` adicionado ao `.env` (não existia → default 15m) e ao `.env.example`
+- [x] Default do código alterado de `15m` → `12h` (aplica mesmo sem env)
+- [x] Fix: `.env` sem newline final colou `JWT_EXPIRES_IN` à linha do `SUPERADMIN_PASSWORD` (corrigido; password preservada)
+- [x] Verificação: login real devolve token de 12 h (expira 19/12 04:47) e é aceite nos endpoints admin (200)
+
+### Modal de farmácias: mapa visível + reconhecimento de área específica
+- **Início:** 2026-12-18 16:19
+- **Conclusão:** 2026-12-18 16:20
+- **Estado:** concluído
+- **Ficheiros:** frontend/src/pages/admin/FarmaciasAdminPage.tsx
+- [x] Unificar modal sem passo escondido (mapa sempre visível no registo/edição)
+- [x] Reconhecimento automático da área (reverse geocoding Nominatim) + círculo de área específica no mapa (500 m a 5 km)
+- [x] Verificação (`tsc --noEmit` + `vite build`)
+
+### Modal de registo de farmácias: NIF, mapa (lat/lng) e credenciais automáticas
+- **Início:** 2026-12-18 16:12
+- **Conclusão:** 2026-12-18 16:17
+- **Estado:** concluído
+- **Ficheiros:** frontend/src/pages/admin/FarmaciasAdminPage.tsx, frontend/src/services/adminApi.ts, backend/src/modules/admin/{farmaciasSchemas,routes}.ts, supabase/migrations/20261218_004_farmacias_localizacao.sql
+- [x] Migration 004 (`latitude`, `longitude` + RLS em `farmacias`) criada e aplicada à BD
+- [x] Backend: `latitude`/`longitude` no `GET/POST/PUT /admin/farmacias` e geração automática de credenciais (`usuarios` tipo `farmacia` com `bcrypt` 12 rounds) em transação no `POST`
+- [x] Frontend: campo NIF (10 dígitos), mapa Leaflet interativo (pesquisa Nominatim + clique + inputs lat/lng) e modal de credenciais geradas com cópia
+- [x] Verificação (`backend npm run build` + `frontend tsc --noEmit` + `vite build`)
+
 ### Backend Marcas/Finanças/Estafetas + frontend ligado
 - **Início:** 2026-12-18
 - **Conclusão:** 2026-12-18
