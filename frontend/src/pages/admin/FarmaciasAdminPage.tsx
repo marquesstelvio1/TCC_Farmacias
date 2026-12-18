@@ -7,17 +7,19 @@ import {
   Pencil,
   Trash2,
   ChevronUp,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   X,
   Loader2,
   MapPin,
+  Copy,
+  Check,
+  KeyRound,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import type { Pharmacy } from '../../services/adminApi';
 import { adminApi } from '../../services/adminApi';
-import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Circle, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 
 const POR_PAGINA = 7;
@@ -63,6 +65,8 @@ function formatarData(iso?: string): string {
 /* ===== Formulário ===== */
 interface FormState {
   nome: string;
+  nif: string;
+  cidade: string;
   email: string;
   telefone: string;
   endereco: string;
@@ -72,15 +76,20 @@ interface FormState {
 
 const FORM_VAZIO: FormState = {
   nome: '',
+  nif: '',
+  cidade: 'Luanda',
   email: '',
   telefone: '',
   endereco: '',
 };
 
-function validarForm(f: FormState): string | null {
+function validarPasso1(f: FormState): string | null {
   if (!f.nome.trim()) return 'Nome é obrigatório';
-  if (!f.email.trim()) return 'Email é obrigatório';
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) return 'Email inválido';
+  const nifLimpo = f.nif.replace(/\D/g, '');
+  if (nifLimpo.length !== 10) return 'NIF deve ter 10 dígitos';
+  if (!f.cidade.trim()) return 'Localidade é obrigatória';
+  if (!f.email.trim()) return 'E-mail é obrigatório';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) return 'E-mail inválido';
   if (!f.telefone.trim()) return 'Telefone é obrigatório';
   const tel = f.telefone.replace(/[\s()-]/g, '');
   if (!/^(\+?244)?9\d{8}$/.test(tel)) {
@@ -93,9 +102,13 @@ function validarForm(f: FormState): string | null {
 function deFarmacia(f: Pharmacy): FormState {
   return {
     nome: f.nome,
+    nif: f.cnpj || '',
+    cidade: f.cidade || 'Luanda',
     email: f.email || '',
     telefone: f.telefone || '',
-    endereco: `${f.rua}, ${f.numero} - ${f.bairro}, ${f.cidade}`,
+    endereco: [f.rua, f.numero, f.bairro].filter(Boolean).join(', '),
+    latitude: f.latitude ?? undefined,
+    longitude: f.longitude ?? undefined,
   };
 }
 
@@ -108,18 +121,51 @@ const marcadorIcon = L.icon({
   popupAnchor: [1, -34],
 });
 
-function MapaSelecao({ onSelecionar }: { onSelecionar: (lat: number, lng: number) => void }) {
-  const [posicao, setPosicao] = useState<[number, number] | null>(null);
+function MapaSelecao({
+  posicao,
+  raioMetros,
+  onSelecionar,
+}: {
+  posicao: [number, number] | null;
+  raioMetros: number;
+  onSelecionar: (lat: number, lng: number) => void;
+}) {
+  const map = useMap();
+
+  useEffect(() => {
+    const timer = setTimeout(() => map.invalidateSize(), 120);
+    return () => clearTimeout(timer);
+  }, [map]);
+
+  useEffect(() => {
+    if (posicao) {
+      map.setView(posicao, Math.max(map.getZoom(), 14));
+    }
+  }, [map, posicao]);
 
   useMapEvents({
     click(e) {
-      const { lat, lng } = e.latlng;
-      setPosicao([lat, lng]);
-      onSelecionar(lat, lng);
+      onSelecionar(e.latlng.lat, e.latlng.lng);
     },
   });
 
-  return posicao ? <Marker position={posicao} icon={marcadorIcon} /> : null;
+  if (!posicao) return null;
+
+  return (
+    <>
+      <Circle
+        center={posicao}
+        radius={raioMetros}
+        pathOptions={{
+          color: '#16A34A',
+          fillColor: '#22C55E',
+          fillOpacity: 0.16,
+          weight: 2,
+        }}
+      />
+      <Marker position={posicao} icon={marcadorIcon} />
+    </>
+  );
 }
 
 function Campo({
@@ -169,12 +215,27 @@ export default function FarmaciasAdminPage() {
   const [ordenacao, setOrdenacao] = useState<'atualizado' | 'nome'>('atualizado');
 
   const [menuId, setMenuId] = useState<number | null>(null);
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
   const [modal, setModal] = useState<{ modo: 'criar' } | { modo: 'editar'; farmacia: Pharmacy } | null>(null);
   const [form, setForm] = useState<FormState>(FORM_VAZIO);
   const [formErro, setFormErro] = useState('');
   const [salvando, setSalvando] = useState(false);
-  const [passo, setPasso] = useState<1 | 2>(1);
   const [posicao, setPosicao] = useState<[number, number] | null>(null);
+  const [raioMetros, setRaioMetros] = useState(1000);
+  const [areaReconhecida, setAreaReconhecida] = useState('');
+  const [reconhecendoArea, setReconhecendoArea] = useState(false);
+  const [buscaMapa, setBuscaMapa] = useState('');
+  const [buscandoMapa, setBuscandoMapa] = useState(false);
+  const [sugestoesMapa, setSugestoesMapa] = useState<
+    { place_id: number; display_name: string; lat: string; lon: string; address?: Record<string, string> }[]
+  >([]);
+  const [mostrarSugestoes, setMostrarSugestoes] = useState(false);
+  const [credenciaisGeradas, setCredenciaisGeradas] = useState<{
+    nomeFarmacia: string;
+    email: string;
+    senhaTemporaria: string;
+  } | null>(null);
+  const [copiado, setCopiado] = useState(false);
 
   const carregar = async () => {
     if (!token) return;
@@ -196,6 +257,37 @@ export default function FarmaciasAdminPage() {
   useEffect(() => {
     setPagina(1);
   }, [aba, busca, filtroLocalidade]);
+
+  // Autocomplete de moradas/zonas no mapa (debounced)
+  useEffect(() => {
+    const termo = buscaMapa.trim();
+    if (!modal || termo.length < 3) {
+      setSugestoesMapa([]);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=5&countrycodes=ao&q=${encodeURIComponent(termo)}`,
+          { signal: controller.signal }
+        );
+        const dados = await res.json();
+        if (Array.isArray(dados)) {
+          setSugestoesMapa(dados);
+          setMostrarSugestoes(true);
+        }
+      } catch {
+        // abortado ou falha de rede
+      }
+    }, 350);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [buscaMapa, modal]);
 
   const contagens = useMemo(
     () => ({
@@ -219,7 +311,7 @@ export default function FarmaciasAdminPage() {
       if (aba === 'inativas' && estadoDe(f) !== 'inativa') return false;
       if (filtroLocalidade && f.cidade !== filtroLocalidade) return false;
       if (!termo) return true;
-      return [f.nome, f.cnpj, f.responsavel || '', f.cidade, f.bairro]
+      return [f.nome, f.cnpj, f.cidade, f.bairro]
         .some((campo) => campo.toLowerCase().includes(termo));
     });
     if (ordenacao === 'nome') {
@@ -258,36 +350,149 @@ export default function FarmaciasAdminPage() {
   const abrirCriar = () => {
     setForm(FORM_VAZIO);
     setFormErro('');
-    setPasso(1);
     setPosicao(null);
+    setRaioMetros(1000);
+    setAreaReconhecida('');
+    setBuscaMapa('');
+    setSugestoesMapa([]);
+    setMostrarSugestoes(false);
     setModal({ modo: 'criar' });
   };
 
   const abrirEditar = (f: Pharmacy) => {
     setForm(deFarmacia(f));
     setFormErro('');
-    setPasso(1);
-    setPosicao(f.latitude && f.longitude ? [f.latitude, f.longitude] : null);
+    setPosicao(
+      typeof f.latitude === 'number' && typeof f.longitude === 'number'
+        ? [f.latitude, f.longitude]
+        : null
+    );
+    setRaioMetros(1000);
+    setAreaReconhecida('');
+    setBuscaMapa('');
+    setSugestoesMapa([]);
+    setMostrarSugestoes(false);
     setModal({ modo: 'editar', farmacia: f });
+  };
+
+  const aplicarEnderecoReconhecido = (
+    addr: Record<string, string> | undefined,
+    displayName?: string
+  ) => {
+    const a = addr || {};
+    const bairro = a.suburb || a.neighbourhood || a.city_district || a.quarter || '';
+    const cidade = a.city || a.town || a.municipality || a.state || '';
+    const rua = [a.road, a.house_number].filter(Boolean).join(', ');
+    const resumo = [bairro, cidade].filter(Boolean).join(', ') || displayName || '';
+
+    setAreaReconhecida(resumo);
+    setForm((prev) => ({
+      ...prev,
+      cidade: cidade || prev.cidade,
+      endereco: prev.endereco.trim() ? prev.endereco : [rua, bairro].filter(Boolean).join(', '),
+    }));
+  };
+
+  const selecionarSugestaoMapa = (item: {
+    display_name: string;
+    lat: string;
+    lon: string;
+    address?: Record<string, string>;
+  }) => {
+    const lat = parseFloat(item.lat);
+    const lng = parseFloat(item.lon);
+    if (Number.isNaN(lat) || Number.isNaN(lng)) return;
+    setBuscaMapa(item.display_name.split(',').slice(0, 2).join(',').trim());
+    setMostrarSugestoes(false);
+    selecionarCoordenadas(lat, lng, false);
+    aplicarEnderecoReconhecido(item.address, item.display_name);
+  };
+
+  const reconhecerArea = async (lat: number, lng: number) => {
+    setReconhecendoArea(true);
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=16&addressdetails=1`
+      );
+      const dados = await res.json();
+      const addr = dados?.address || {};
+      const bairro = addr.suburb || addr.neighbourhood || addr.city_district || addr.quarter || '';
+      const cidade = addr.city || addr.town || addr.municipality || addr.state || '';
+      const rua = [addr.road, addr.house_number].filter(Boolean).join(', ');
+      const resumoArea = [bairro, cidade].filter(Boolean).join(', ') || dados?.display_name || '';
+
+      setAreaReconhecida(resumoArea);
+      setForm((prev) => ({
+        ...prev,
+        cidade: cidade || prev.cidade,
+        endereco: prev.endereco.trim() ? prev.endereco : [rua, bairro].filter(Boolean).join(', '),
+      }));
+    } catch {
+      setAreaReconhecida('');
+    } finally {
+      setReconhecendoArea(false);
+    }
+  };
+
+  const selecionarCoordenadas = (lat: number, lng: number, buscarArea = true) => {
+    const latRound = Number(lat.toFixed(6));
+    const lngRound = Number(lng.toFixed(6));
+    setPosicao([latRound, lngRound]);
+    setForm((prev) => ({ ...prev, latitude: latRound, longitude: lngRound }));
+    if (buscarArea) {
+      void reconhecerArea(latRound, lngRound);
+    }
+  };
+
+  const pesquisarEnderecoNoMapa = async () => {
+    const termo = buscaMapa.trim() || `${form.endereco}, ${form.cidade}, Angola`;
+    if (!termo) return;
+    setBuscandoMapa(true);
+    setFormErro('');
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(termo)}`
+      );
+      const dados = await res.json();
+      if (Array.isArray(dados) && dados.length > 0) {
+        const lat = parseFloat(dados[0].lat);
+        const lng = parseFloat(dados[0].lon);
+        if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+          selecionarCoordenadas(lat, lng, true);
+          return;
+        }
+      }
+      setFormErro('Endereço não encontrado no mapa. Clique diretamente no mapa para marcar.');
+    } catch {
+      setFormErro('Não foi possível pesquisar o endereço. Clique diretamente no mapa.');
+    } finally {
+      setBuscandoMapa(false);
+    }
   };
 
   const submeter = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!token || !modal) return;
-    const erro = validarForm(form);
+    const erro = validarPasso1(form);
     if (erro) {
       setFormErro(erro);
+      return;
+    }
+    if (modal.modo === 'criar' && (form.latitude === undefined || form.longitude === undefined)) {
+      setFormErro('Selecione a localização da farmácia no mapa.');
       return;
     }
     setFormErro('');
     setSalvando(true);
     try {
+      const partesEnd = form.endereco.split(',').map((s) => s.trim()).filter(Boolean);
       const payload = {
         nome: form.nome.trim(),
-        cidade: 'Luanda',
-        bairro: form.endereco.split(',')[0]?.trim() || '',
-        rua: form.endereco,
-        numero: '1',
+        cnpj: form.nif.replace(/\D/g, ''),
+        cidade: form.cidade.trim() || 'Luanda',
+        bairro: partesEnd[2] || partesEnd[1] || form.cidade.trim() || 'Centro',
+        rua: partesEnd[0] || form.endereco.trim(),
+        numero: partesEnd[1] || 'S/N',
         cep: '',
         telefone: form.telefone.trim(),
         email: form.email.trim(),
@@ -296,15 +501,24 @@ export default function FarmaciasAdminPage() {
         longitude: form.longitude,
       };
       if (modal.modo === 'criar') {
-        await adminApi.criarFarmacia(token, { ...payload, estado: 'em_analise' });
+        const criada = await adminApi.criarFarmacia(token, { ...payload, estado: 'em_analise' });
+        setModal(null);
+        if (criada.credenciais) {
+          setCopiado(false);
+          setCredenciaisGeradas({
+            nomeFarmacia: criada.nome,
+            email: criada.credenciais.email,
+            senhaTemporaria: criada.credenciais.senhaTemporaria,
+          });
+        }
       } else {
         await adminApi.atualizarFarmacia(token, modal.farmacia.id, {
           ...payload,
           estado: estadoDe(modal.farmacia),
           ativa: estadoDe(modal.farmacia) === 'ativa',
         });
+        setModal(null);
       }
-      setModal(null);
       await carregar();
     } catch (err: any) {
       setFormErro(err.message || 'Erro ao guardar');
@@ -492,7 +706,6 @@ export default function FarmaciasAdminPage() {
                         </span>
                       </th>
                       <th className="px-5 py-3 font-medium">Localidade</th>
-                      <th className="px-5 py-3 font-medium">Responsável</th>
                       <th className="px-5 py-3 font-medium">Estado</th>
                       <th className="px-5 py-3 font-medium">Atualizado em</th>
                       <th className="px-5 py-3 w-12">
@@ -510,7 +723,6 @@ export default function FarmaciasAdminPage() {
                             <p className="text-xs text-gray-400 mt-0.5">{codigoFar(f.id)}</p>
                           </td>
                           <td className="px-5 py-3.5 text-gray-700">{f.cidade}</td>
-                          <td className="px-5 py-3.5 text-gray-700">{f.responsavel || '—'}</td>
                           <td className="px-5 py-3.5">
                             <span
                               className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full ${estado.badge}`}
@@ -524,22 +736,44 @@ export default function FarmaciasAdminPage() {
                           </td>
                           <td className="px-5 py-3.5 relative text-right">
                             <button
-                              onClick={() => setMenuId(menuId === f.id ? null : f.id)}
+                              onClick={(e) => {
+                                if (menuId === f.id) {
+                                  setMenuId(null);
+                                  setMenuPos(null);
+                                  return;
+                                }
+                                const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                                const ALTURA = 78;
+                                const LARGURA = 144;
+                                const abrirParaCima = r.bottom + ALTURA + 8 > window.innerHeight;
+                                setMenuPos({
+                                  top: abrirParaCima ? r.top - ALTURA - 4 : r.bottom + 4,
+                                  left: Math.max(8, r.right - LARGURA),
+                                });
+                                setMenuId(f.id);
+                              }}
                               className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-600"
                               aria-label={`Ações de ${f.nome}`}
                             >
                               <MoreHorizontal size={16} />
                             </button>
-                            {menuId === f.id && (
+                            {menuId === f.id && menuPos && (
                               <>
                                 <div
-                                  className="fixed inset-0 z-10"
-                                  onClick={() => setMenuId(null)}
+                                  className="fixed inset-0 z-40"
+                                  onClick={() => {
+                                    setMenuId(null);
+                                    setMenuPos(null);
+                                  }}
                                 />
-                                <div className="absolute right-0 top-full mt-1 w-36 bg-white border border-gray-200 rounded-lg shadow-lg z-20 overflow-hidden text-left">
+                                <div
+                                  className="fixed z-50 w-36 bg-white border border-gray-200 rounded-lg shadow-lg overflow-hidden text-left"
+                                  style={{ top: menuPos.top, left: menuPos.left }}
+                                >
                                   <button
                                     onClick={() => {
                                       setMenuId(null);
+                                      setMenuPos(null);
                                       abrirEditar(f);
                                     }}
                                     className="w-full flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
@@ -550,6 +784,7 @@ export default function FarmaciasAdminPage() {
                                   <button
                                     onClick={() => {
                                       setMenuId(null);
+                                      setMenuPos(null);
                                       excluir(f);
                                     }}
                                     className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-600 hover:bg-red-50"
@@ -626,12 +861,13 @@ export default function FarmaciasAdminPage() {
             className="absolute inset-0 bg-black/40"
             onClick={() => !salvando && setModal(null)}
           />
-          <div className="relative bg-white rounded-xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 sticky top-0 bg-white">
+          <div className="relative bg-white rounded-xl shadow-xl w-full max-w-3xl max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 sticky top-0 bg-white z-10">
               <h3 className="font-semibold text-gray-900">
                 {modal.modo === 'criar' ? 'Nova farmácia' : `Editar ${modal.farmacia.nome}`}
               </h3>
               <button
+                type="button"
                 onClick={() => setModal(null)}
                 disabled={salvando}
                 className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500"
@@ -641,85 +877,310 @@ export default function FarmaciasAdminPage() {
               </button>
             </div>
 
-            <form onSubmit={submeter} className="p-5 space-y-4">
+            <form onSubmit={submeter} className="p-5 space-y-5">
               {formErro && (
-                <div className="bg-red-50 border border-red-200 text-red-700 text-xs px-3 py-2 rounded-lg">
+                <div role="alert" className="bg-red-50 border border-red-200 text-red-700 text-xs px-3 py-2 rounded-lg">
                   {formErro}
                 </div>
               )}
 
-              {passo === 1 && (
-                <div className="space-y-4">
-                  <Campo label="Nome da Farmácia" value={form.nome} onChange={(v) => setForm({ ...form, nome: v })} placeholder="Ex: Farmácia Central" span2 />
-                  <Campo label="E-mail Comercial" value={form.email} onChange={(v) => setForm({ ...form, email: v })} placeholder="comercial@farmacia.com" type="email" span2 />
-                  <Campo label="Telefone" value={form.telefone} onChange={(v) => setForm({ ...form, telefone: v })} placeholder="+244 923 000 000" span2 />
-                  <Campo label="Endereço Completo" value={form.endereco} onChange={(v) => setForm({ ...form, endereco: v })} placeholder="Rua, número, bairro, cidade" span2 />
-
-                  <div className="flex justify-end pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setPasso(2)}
-                      className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#0F2E23] hover:bg-[#1E4D3B] text-white text-sm font-medium transition-colors"
-                    >
-                      Continuar
-                    </button>
-                  </div>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                {/* Dados da farmácia */}
+                <div className="grid grid-cols-2 gap-3 content-start">
+                  <Campo
+                    label="Nome da Farmácia"
+                    value={form.nome}
+                    onChange={(v) => setForm({ ...form, nome: v })}
+                    placeholder="Ex: Farmácia Central"
+                    span2
+                  />
+                  <Campo
+                    label="NIF (10 dígitos)"
+                    value={form.nif}
+                    onChange={(v) => setForm({ ...form, nif: v.replace(/\D/g, '').slice(0, 10) })}
+                    placeholder="5417001234"
+                  />
+                  <Campo
+                    label="Localidade"
+                    value={form.cidade}
+                    onChange={(v) => setForm({ ...form, cidade: v })}
+                    placeholder="Luanda"
+                    list="localidades-angola"
+                  />
+                  <datalist id="localidades-angola">
+                    {LOCALIDADES.map((l) => (
+                      <option key={l} value={l} />
+                    ))}
+                  </datalist>
+                  <Campo
+                    label="E-mail Comercial (login)"
+                    value={form.email}
+                    onChange={(v) => setForm({ ...form, email: v })}
+                    placeholder="comercial@farmacia.ao"
+                    type="email"
+                  />
+                  <Campo
+                    label="Telefone"
+                    value={form.telefone}
+                    onChange={(v) => setForm({ ...form, telefone: v })}
+                    placeholder="+244 923 000 000"
+                  />
+                  <Campo
+                    label="Endereço Completo"
+                    value={form.endereco}
+                    onChange={(v) => setForm({ ...form, endereco: v })}
+                    placeholder="Rua, número, bairro"
+                    span2
+                  />
                 </div>
-              )}
 
-              {passo === 2 && (
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1">Localização da Farmácia</label>
-                    <div className="relative">
-                      <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                      <input
-                        type="text"
-                        placeholder="Pesquise o endereço ou clique no mapa..."
-                        className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                {/* Mapa + Área específica */}
+                <div className="space-y-3">
+                  <div className="relative">
+                    <label className="block text-xs font-medium text-gray-500 mb-1">
+                      Mapa e Área Específica da Farmácia
+                    </label>
+                    <div className="flex gap-2">
+                      <div className="relative flex-1">
+                        <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                        <input
+                          type="text"
+                          value={buscaMapa}
+                          onChange={(e) => {
+                            setBuscaMapa(e.target.value);
+                            setMostrarSugestoes(true);
+                          }}
+                          onFocus={() => {
+                            if (sugestoesMapa.length > 0) setMostrarSugestoes(true);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') {
+                              setMostrarSugestoes(false);
+                            } else if (e.key === 'Enter') {
+                              e.preventDefault();
+                              if (mostrarSugestoes && sugestoesMapa.length > 0) {
+                                selecionarSugestaoMapa(sugestoesMapa[0]);
+                              } else {
+                                pesquisarEnderecoNoMapa();
+                              }
+                            }
+                          }}
+                          placeholder="Pesquisar zona ou morada..."
+                          autoComplete="off"
+                          className="w-full pl-9 pr-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={pesquisarEnderecoNoMapa}
+                        disabled={buscandoMapa}
+                        className="px-3 py-2 rounded-lg border border-gray-200 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 shrink-0"
+                      >
+                        {buscandoMapa ? 'A procurar...' : 'Procurar'}
+                      </button>
+                    </div>
+
+                    {mostrarSugestoes && sugestoesMapa.length > 0 && (
+                      <>
+                        <div
+                          className="fixed inset-0 z-[999]"
+                          onClick={() => setMostrarSugestoes(false)}
+                        />
+                        <ul className="absolute left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-[1000] max-h-48 overflow-y-auto divide-y divide-gray-100">
+                          {sugestoesMapa.map((item) => {
+                            const partes = item.display_name.split(',');
+                            const titulo = partes.slice(0, 2).join(',').trim();
+                            return (
+                              <li key={item.place_id}>
+                                <button
+                                  type="button"
+                                  onClick={() => selecionarSugestaoMapa(item)}
+                                  className="w-full text-left px-3 py-2 hover:bg-emerald-50 transition-colors flex items-start gap-2"
+                                >
+                                  <MapPin size={14} className="text-emerald-600 shrink-0 mt-0.5" />
+                                  <div className="min-w-0">
+                                    <p className="text-xs font-medium text-gray-900 truncate">{titulo}</p>
+                                    <p className="text-[11px] text-gray-500 truncate">{item.display_name}</p>
+                                  </div>
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </>
+                    )}
+                  </div>
+
+                  <div className="h-52 bg-gray-100 rounded-lg border border-gray-200 overflow-hidden">
+                    <MapContainer
+                      center={posicao || [-8.8383, 13.2343]}
+                      zoom={13}
+                      style={{ height: '100%', width: '100%' }}
+                    >
+                      <TileLayer
+                        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                       />
+                      <MapaSelecao
+                        posicao={posicao}
+                        raioMetros={raioMetros}
+                        onSelecionar={(lat, lng) => selecionarCoordenadas(lat, lng, true)}
+                      />
+                    </MapContainer>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="block text-[11px] font-medium text-gray-500 mb-1">Latitude</label>
+                      <input
+                        type="number"
+                        step="any"
+                        value={form.latitude ?? ''}
+                        onChange={(e) => {
+                          const val = parseFloat(e.target.value);
+                          if (!Number.isNaN(val) && form.longitude !== undefined) {
+                            selecionarCoordenadas(val, form.longitude, false);
+                          } else {
+                            setForm({ ...form, latitude: Number.isNaN(val) ? undefined : val });
+                          }
+                        }}
+                        placeholder="-8.838333"
+                        className="w-full border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-gray-500 mb-1">Longitude</label>
+                      <input
+                        type="number"
+                        step="any"
+                        value={form.longitude ?? ''}
+                        onChange={(e) => {
+                          const val = parseFloat(e.target.value);
+                          if (!Number.isNaN(val) && form.latitude !== undefined) {
+                            selecionarCoordenadas(form.latitude, val, false);
+                          } else {
+                            setForm({ ...form, longitude: Number.isNaN(val) ? undefined : val });
+                          }
+                        }}
+                        placeholder="13.234444"
+                        className="w-full border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-gray-500 mb-1">Raio da área</label>
+                      <select
+                        value={raioMetros}
+                        onChange={(e) => setRaioMetros(Number(e.target.value))}
+                        className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      >
+                        <option value={500}>500 m</option>
+                        <option value={1000}>1 km</option>
+                        <option value={2000}>2 km</option>
+                        <option value={5000}>5 km</option>
+                      </select>
                     </div>
                   </div>
 
-      <div className="aspect-video bg-gray-100 rounded-lg border border-gray-200 overflow-hidden">
-        <MapContainer
-          center={[-8.8383, 13.2343]}
-          zoom={13}
-          style={{ height: '100%', width: '100%' }}
-        >
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
-          <MapaSelecao onSelecionar={(lat, lng) => setPosicao([lat, lng])} />
-        </MapContainer>
-      </div>
-
-      <p className="text-xs text-gray-500 flex items-center gap-1">
-        <MapPin size={14} className="text-emerald-500" />
-        {posicao ? `Localização selecionada: ${posicao[0].toFixed(6)}, ${posicao[1].toFixed(6)}` : 'Clique no mapa para marcar a localização'}
-      </p>
-
-                  <div className="flex justify-between pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setPasso(1)}
-                      className="px-4 py-2.5 rounded-lg border border-gray-200 text-sm text-gray-700 hover:bg-gray-50"
-                    >
-                      Voltar
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={salvando}
-                      className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#0F2E23] hover:bg-[#1E4D3B] text-white text-sm font-medium disabled:opacity-50 transition-colors"
-                    >
-                      {salvando && <Loader2 size={15} className="animate-spin" />}
-                      {modal.modo === 'criar' ? 'Criar farmácia' : 'Guardar alterações'}
-                    </button>
+                  <div className="rounded-lg bg-emerald-50/70 border border-emerald-100 px-3 py-2 text-xs text-gray-700 flex items-start gap-2">
+                    <MapPin size={14} className="text-emerald-600 shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      {posicao ? (
+                        <>
+                          <p className="font-medium text-emerald-900">
+                            {reconhecendoArea
+                              ? 'A reconhecer área específica...'
+                              : areaReconhecida
+                              ? `Área reconhecida: ${areaReconhecida}`
+                              : `Coordenadas: ${posicao[0].toFixed(6)}, ${posicao[1].toFixed(6)}`}
+                          </p>
+                          <p className="text-[11px] text-emerald-700 tabular-nums mt-0.5">
+                            Lat {posicao[0].toFixed(6)} · Lng {posicao[1].toFixed(6)} · Raio {raioMetros >= 1000 ? `${raioMetros / 1000} km` : `${raioMetros} m`}
+                          </p>
+                        </>
+                      ) : (
+                        <p className="text-gray-600">
+                          Clique no mapa para marcar a localização e reconhecer a área específica da farmácia.
+                        </p>
+                      )}
+                    </div>
                   </div>
                 </div>
-              )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setModal(null)}
+                  disabled={salvando}
+                  className="px-4 py-2.5 rounded-lg border border-gray-200 text-sm text-gray-700 hover:bg-gray-50"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={salvando}
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#0F2E23] hover:bg-[#1E4D3B] text-white text-sm font-medium disabled:opacity-50 transition-colors"
+                >
+                  {salvando && <Loader2 size={15} className="animate-spin" />}
+                  {modal.modo === 'criar' ? 'Criar farmácia e gerar acesso' : 'Guardar alterações'}
+                </button>
+              </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de credenciais geradas */}
+      {credenciaisGeradas && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/40" />
+          <div className="relative bg-white rounded-xl shadow-xl w-full max-w-md p-6 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center shrink-0">
+                <KeyRound size={18} className="text-emerald-600" />
+              </div>
+              <div>
+                <h3 className="font-semibold text-gray-900">Credenciais geradas</h3>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Acesso criado para <span className="font-medium text-gray-700">{credenciaisGeradas.nomeFarmacia}</span>.
+                  Partilhe estes dados com a farmácia — a palavra-passe não volta a ser exibida.
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-gray-50 border border-gray-200 rounded-lg p-3.5 space-y-2 text-sm">
+              <div>
+                <p className="text-[11px] font-medium text-gray-500 uppercase">E-mail de acesso</p>
+                <p className="font-mono text-gray-900 break-all">{credenciaisGeradas.email}</p>
+              </div>
+              <div>
+                <p className="text-[11px] font-medium text-gray-500 uppercase">Palavra-passe temporária</p>
+                <p className="font-mono font-semibold text-emerald-700 select-all">
+                  {credenciaisGeradas.senhaTemporaria}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  const texto = `Acesso Cuida+ (${credenciaisGeradas.nomeFarmacia})\nE-mail: ${credenciaisGeradas.email}\nPalavra-passe: ${credenciaisGeradas.senhaTemporaria}`;
+                  navigator.clipboard?.writeText(texto).then(() => setCopiado(true)).catch(() => {});
+                }}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-gray-200 text-sm text-gray-700 hover:bg-gray-50"
+              >
+                {copiado ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
+                {copiado ? 'Copiado!' : 'Copiar credenciais'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setCredenciaisGeradas(null)}
+                className="px-4 py-2 rounded-lg bg-[#0F2E23] hover:bg-[#1E4D3B] text-white text-sm font-medium"
+              >
+                Concluir
+              </button>
+            </div>
           </div>
         </div>
       )}

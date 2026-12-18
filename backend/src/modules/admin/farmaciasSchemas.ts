@@ -39,6 +39,9 @@ const estado = z.enum(['ativa', 'em_analise', 'inativa'], {
   message: 'Estado inválido (ativa, em_analise ou inativa)',
 });
 
+const latitude = z.number().min(-90, 'Latitude inválida').max(90, 'Latitude inválida');
+const longitude = z.number().min(-180, 'Longitude inválida').max(180, 'Longitude inválida');
+
 /** POST /api/admin/farmacias */
 export const createFarmaciaSchema = z.object({
   nome: obrigatorio('Nome'),
@@ -47,11 +50,13 @@ export const createFarmaciaSchema = z.object({
   bairro: obrigatorio('Bairro'),
   rua: obrigatorio('Rua'),
   numero: obrigatorio('Número'),
-  cep,
+  cep: cep.optional().default(''),
   responsavel: z.string().trim().max(120, 'Responsável demasiado longo').optional(),
   estado: estado.optional(),
   telefone: telefone.optional(),
   email: email.optional(),
+  latitude: latitude.nullable().optional(),
+  longitude: longitude.nullable().optional(),
 });
 
 /** PUT /api/admin/farmacias/:id */

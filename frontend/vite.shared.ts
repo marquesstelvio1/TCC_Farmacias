@@ -13,6 +13,8 @@ export function personaConfig(persona: Persona, port: number) {
       port,
       proxy: {
         '/api': { target: 'http://localhost:3000', changeOrigin: true },
+        // WebSocket (Socket.IO) — ws:true encaminha o upgrade de HTTP p/ WS
+        '/socket.io': { target: 'http://localhost:3000', changeOrigin: true, ws: true },
       },
     },
   });

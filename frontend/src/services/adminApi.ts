@@ -14,7 +14,17 @@ function sessaoExpirada(): never {
 }
 
 async function apiFetch(url: string, init?: RequestInit): Promise<Response> {
-  const response = await globalThis.fetch(url, init);
+  const headers = new Headers(init?.headers);
+  const authAtual = headers.get('Authorization');
+  if (!authAtual || authAtual === 'Bearer null' || authAtual === 'Bearer undefined') {
+    const tokenSalvo = localStorage.getItem('admin_token');
+    if (tokenSalvo) {
+      headers.set('Authorization', `Bearer ${tokenSalvo}`);
+    } else {
+      headers.delete('Authorization');
+    }
+  }
+  const response = await globalThis.fetch(url, { ...init, headers });
   if (response.status === 401) sessaoExpirada();
   return response;
 }
@@ -234,7 +244,10 @@ export const adminApi = {
     return response.json();
   },
 
-  async criarFarmacia(token: string, data: Partial<Pharmacy>): Promise<Pharmacy> {
+  async criarFarmacia(
+    token: string,
+    data: Partial<Pharmacy>
+  ): Promise<Pharmacy & { credenciais?: { email: string; senhaTemporaria: string } }> {
     const response = await apiFetch(`${API_BASE}/farmacias`, {
       method: 'POST',
       headers: {

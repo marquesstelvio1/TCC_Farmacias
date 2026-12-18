@@ -27,6 +27,31 @@
 
 ## Planeado
 
+### WebSocket (Socket.IO) + protecção de salas
+- **Início:** 2026-12-18
+- **Conclusão:** 2026-12-18
+- **Estado:** concluído
+- **Ficheiros:** backend/src/socket.ts (novo), backend/src/server.ts, frontend/src/services/socket.ts (novo), frontend/vite.shared.ts, backend/package.json, frontend/package.json
+- [x] Instalado `socket.io` (backend) + `socket.io-client` (frontend)
+- [x] Handshake autenticado: JWT obrigatório (`auth.token` ou header `Bearer`) — sem token → "autenticação necessária", token inválido → "token inválido", rejeitados antes de qualquer evento
+- [x] Salas protegidas: `user:<id>` (privada, auto-join, só o dono entra), `role:<admin|estafeta|cliente|farmacia>` (tipo igual; admin/superadmin entra em qualquer role válido p/ observação; superadmin auto-entra em `role:admin`); salas desconhecidas/role inexistente → recusadas
+- [x] Handlers `join`/`leave`/`rooms` com ack `{ ok, error }`, validação de tipo/tamanho da sala, logs de tentativas negadas (sem tokens)
+- [x] CORS do Socket.IO restrito a `ALLOWED_ORIGINS`; helpers `getIO/emitToUser/emitToRole` prontos para eventos futuros
+- [x] Frontend: `connectSocket/getSocket/joinSala/leaveSala/disconnectSocket` (lê token da persona: admin/estafeta/cliente/farmacia) + proxy Vite `/socket.io` com `ws: true`
+- [x] Verificações: backend `tsc` + frontend `tsc` + `vite build` OK; **20/20 testes E2E** (sem token, token inválido, salas próprias/alheias, join numérico, roles); QA browser via proxy Vite: ligação + recusas corretas, 0 erros de console
+- [x] Nota: outra sessão em paralelo reescreveu `server.ts` (helmet/rate-limiter/CORS) e removeu `initSocket` — reaplicado
+
+### Segurança: Rate Limiting, HTTPS/Helmet, CORS, Proteção Admin e SQL Injection
+- **Início:** 2026-12-18 17:26
+- **Conclusão:** 2026-12-18 17:28
+- **Estado:** concluído
+- **Ficheiros:** backend/src/middleware/rateLimiter.ts, backend/src/{server,routes}.ts, backend/src/modules/admin/routes.ts, docs/seguranca.md
+- [x] Criar `rateLimiter.ts` (`globalLimiter`, `authLimiter`, `adminLimiter`, `pagamentosLimiter`) e aplicar nas rotas
+- [x] Configurar `helmet` (HSTS), redirecionamento HTTPS em produção, `trust proxy`, `express.json({ limit: '100kb' })` e CORS via `ALLOWED_ORIGINS`
+- [x] Reforçar proteção das rotas `/admin/*` (`router.use(adminAuth)` + validação Zod em `usuarios` e `estafetas` + `idParamSchema`)
+- [x] Atualizar `docs/seguranca.md` com o estado real implementado (incluindo proteção contra SQL Injection)
+- [x] Verificação (`backend npm run build`)
+
 ### Sessões JWT mais longas (12h)
 - **Início:** 2026-12-18
 - **Conclusão:** 2026-12-18
@@ -154,6 +179,16 @@
 - [x] Implementar + testar fluxo com IA
 
 ## Concluído recentemente
+
+### Botão de ações (⋯) da tabela de farmácias não abria + coluna "Responsável"
+- **Início:** 2026-12-18 16:05
+- **Conclusão:** 2026-12-18 16:20
+- **Estado:** concluído
+- **Ficheiros:** frontend/src/pages/admin/FarmaciasAdminPage.tsx
+- [x] Coluna "Responsável" já tinha sido removida no código (o browser do utilizador mostrava bundle stale — pedir hard refresh Ctrl+Shift+R)
+- [x] Diagnóstico: o menu `absolute` abria no DOM mas ficava **recortado** pelo `overflow-x-auto`/`overflow-hidden` do cartão da tabela (especialmente na última linha) → parecia "botão morto"
+- [x] Correção: dropdown em `position: fixed` posicionado pelo `getBoundingClientRect()` do botão (abre para cima se faltar espaço em baixo), overlay `z-40` + menu `z-50`
+- [x] Verificação: `tsc --noEmit` OK, `vite build` OK, QA browser — cabeçalhos sem "Responsável", menu visível (144×74), Editar abre o modal, 0 erros de console
 
 ### Logo a aparecer preta no browser do utilizador
 - **Início:** 2026-12-17 18:40

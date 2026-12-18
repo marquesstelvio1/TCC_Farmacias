@@ -16,35 +16,41 @@ Localização: `backend/src/middleware/`
 
 | Ficheiro | Função |
 |---|---|
-| `auth.ts` | Verifica JWT no header `Authorization: Bearer`. Injeta `req.user = { id, email, tipo }`. |
-| `authorize.ts` | Verifica `req.user.tipo` contra roles permitidas. Ex.: `authorize('admin')`, `authorize('cliente', 'farmacia')`. |
-| `adminAuth.ts` | Mantido por compatibilidade — passa a delegar em `auth.ts` + `authorize('admin')`. |
-| `rateLimiter.ts` | `express-rate-limit` com janela e limite configuráveis por env. |
-| `validate.ts` | Helper para validação de payloads (zod). |
-| `upload.ts` | Já existe — multer com fileFilter e limite de tamanho via env. |
+| `adminAuth.ts` | Verifica JWT no header `Authorization: Bearer` e valida `tipo` (`admin` ou `superadmin` com e-mail verificado). Injeta `req.user = { id, email, tipo }`. |
+| `rateLimiter.ts` | `express-rate-limit` com janelas e limites configuráveis por env (`globalLimiter`, `authLimiter`, `adminLimiter`, `pagamentosLimiter`). |
+| `validate.ts` | Helper de validação de payloads (`body`, `params`, `query`) via Zod antes dos controllers. |
+| `upload.ts` | Multer em memória com `fileFilter` de imagens, validação de magic bytes e limite de tamanho (5 MB). |
+| `requestLogger.ts` / `errorHandler.ts` | Registo estruturado de pedidos e tratamento centralizado de erros sem expor stack traces. |
 
-Ordem de aplicação no `server.ts`:
+Ordem de aplicação no `backend/src/server.ts` e `backend/src/routes.ts`:
 
 ```ts
-app.use(helmet());
-app.use(cors({ origin: ALLOWED_ORIGINS, credentials: true }));
+app.set('trust proxy', 1);
+// Redirecionamento HTTPS em produção / FORCE_HTTPS=true
+app.use(helmet({ hsts: isProd ? { maxAge: 31536000, includeSubDomains: true, preload: true } : false }));
+app.use(cors({ origin: allowedOrigins, methods: ['GET','POST','PUT','PATCH','DELETE','OPTIONS'], allowedHeaders: ['Content-Type','Authorization'], credentials: true }));
 app.use(express.json({ limit: '100kb' }));
 app.use('/api', globalLimiter);
-routes.use('/auth', authLimiter, authRoutes); // limite mais restrito
+routes.use('/auth', authLimiter, authRoutes);
+routes.use('/pagamentos', pagamentosLimiter, pagamentosRoutes);
+routes.use('/admin', adminLimiter, adminRoutes);
 ```
 
-## 2. CORS
+## 2. HTTPS e CORS
 
-- Origem restrita a `ALLOWED_ORIGINS` (env, lista separada por vírgulas).
-- `credentials: true` apenas se a sessão usar cookies; caso contrário, Bearer token no header.
-- Métodos permitidos explícitos: `GET, POST, PUT, PATCH, DELETE, OPTIONS`.
+- **HTTPS**: em produção (`NODE_ENV=production`) ou com `FORCE_HTTPS=true`, pedidos HTTP recebidos atrás de proxy (`x-forwarded-proto !== 'https'`) são redirecionados com `301` para `https://`, e o `helmet` ativa `Strict-Transport-Security` (HSTS, 1 ano, `includeSubDomains`, `preload`).
+- **CORS**: origem restrita a `ALLOWED_ORIGINS` (env, lista separada por vírgulas; em desenvolvimento usa apenas as portas locais `5173–5176` das personas). Pedidos de origens não autorizadas são bloqueados e registados em log.
+- Métodos permitidos explícitos: `GET, POST, PUT, PATCH, DELETE, OPTIONS`; headers permitidos: `Content-Type, Authorization`.
 
 ## 3. Rate Limiting
 
-- **Global**: ~300 req/15min por IP.
-- **Auth (`/api/auth/*`)**: ~10 req/15min por IP — mitiga brute force.
-- **Pagamentos**: ~30 req/15min por IP.
-- Store em memória para MVP; migrar para Redis se escalar.
+Implementado em `backend/src/middleware/rateLimiter.ts` com `standardHeaders: true` e `legacyHeaders: false`:
+
+- **Global (`/api`)**: `RATE_LIMIT_MAX` = 300 req / 15 min por IP.
+- **Auth (`/api/auth/*`)**: `AUTH_RATE_LIMIT_MAX` = 10 req / 15 min por IP — mitiga brute force.
+- **Admin (`/api/admin/*`)**: `ADMIN_RATE_LIMIT_MAX` = 120 req / 15 min por IP.
+- **Pagamentos (`/api/pagamentos/*`)**: `PAGAMENTOS_RATE_LIMIT_MAX` = 30 req / 15 min por IP.
+- Store em memória para MVP; migrar para Redis se escalar horizontalmente.
 
 ## 4. Sessão segura (JWT)
 
@@ -92,10 +98,15 @@ Regras RLS por tabela:
 
 ### Administrativas (`/api/admin/*`)
 
-- Todas as rotas exigem `authorize('admin')`.
-- **Bug atual**: `admin/routes.ts` importa `../middleware/adminAuth` mas o ficheiro está em `src/middleware/` — corrigir para `../../middleware/adminAuth`.
-- Rotas de escrita admin também passam por rate limiter restrito e validação zod.
-- Senhas criadas via admin devem ser hasheadas com bcrypt antes do INSERT.
+- Todas as rotas passam por `adminLimiter` e `router.use(adminAuth)` na raiz de `backend/src/modules/admin/routes.ts` (defesa em profundidade: nenhuma sub-rota fica exposta mesmo que falte o middleware individual).
+- Parâmetros `:id` validados com `idParamSchema` (`^\d+$`) e payloads de escrita validados com Zod (`createUsuarioSchema`, `updateUsuarioSchema`, `updateEstafetaSchema`, `createFarmaciaSchema`, `updateFarmaciaSchema`, `marcaSchema`, `transacaoSchema`, etc.).
+- Senhas criadas via admin (utilizadores e credenciais automáticas de farmácias) são sempre hasheadas com `bcrypt.hash(senha, 12)` antes do `INSERT`.
+- O `SUPERADMIN_ID` (`0`) não pode ser alterado nem excluído por API.
+
+### Proteção contra SQL Injection
+
+- Todas as consultas `pool.query(...)` e `client.query(...)` no backend utilizam exclusivamente **queries parametrizadas** (`$1, $2, ...`), sem concatenação nem interpolação de input do utilizador em strings SQL.
+- Os parâmetros de rota (`idParamSchema`) e de query (`marcasQuerySchema`, `transacoesQuerySchema`) são validados e tipados via Zod antes de chegarem aos controllers.
 
 ### Pagamentos (`/api/pagamentos/*`)
 

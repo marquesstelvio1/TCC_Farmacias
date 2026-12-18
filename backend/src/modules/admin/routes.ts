@@ -12,11 +12,36 @@ import {
 import { marcaSchema, marcasQuerySchema, transacaoSchema, transacoesQuerySchema, estafetaLiquidacaoSchema, confirmarSchema } from './financeSchemas';
 import { logoUploadSingle } from '../../middleware/upload';
 import bcrypt from 'bcrypt';
+import crypto from 'crypto';
+import { z } from 'zod';
 import { logger } from '../../utils/logger';
 
 const SUPERADMIN_ID = 0;
 
 const router = Router();
+
+// Defesa em profundidade: toda rota /api/admin/* exige adminAuth
+router.use(adminAuth);
+
+const createUsuarioSchema = z.object({
+  nome: z.string().trim().min(1, 'Nome é obrigatório').max(255),
+  email: z.string().trim().email('E-mail inválido').max(255),
+  senha: z.string().min(6, 'Palavra-passe deve ter pelo menos 6 caracteres').max(128),
+  tipo: z.enum(['admin', 'farmacia', 'estafeta', 'cliente'], { message: 'Tipo inválido' }),
+  telefone: z.string().trim().max(20).optional().nullable(),
+});
+
+const updateUsuarioSchema = z.object({
+  nome: z.string().trim().min(1, 'Nome é obrigatório').max(255),
+  email: z.string().trim().email('E-mail inválido').max(255),
+  tipo: z.enum(['admin', 'farmacia', 'estafeta', 'cliente'], { message: 'Tipo inválido' }),
+  telefone: z.string().trim().max(20).optional().nullable(),
+  ativo: z.boolean(),
+});
+
+const updateEstafetaSchema = z.object({
+  ativo: z.boolean(),
+});
 
 // Acompanhamento com IA (métricas, relatório e chat) — definido em ./acompanhamento
 router.use('/', acompanhamentoRoutes);
@@ -34,37 +59,34 @@ router.get('/usuarios', adminAuth, async (req: AuthenticatedRequest, res) => {
 });
 
 // Criar usuário (apenas admin/superadmin)
-router.post('/usuarios', adminAuth, async (req: AuthenticatedRequest, res) => {
+router.post('/usuarios', adminAuth, validate(createUsuarioSchema), async (req: AuthenticatedRequest, res) => {
   try {
     const { nome, email, senha, tipo, telefone } = req.body;
-
-    if (!nome || !email || !senha || !tipo) {
-      return res.status(400).json({ error: 'Campos obrigatórios: nome, email, senha, tipo' });
-    }
 
     const senhaHash = await bcrypt.hash(senha, 12);
     const result = await pool.query(
       'INSERT INTO usuarios (nome, email, senha, tipo, telefone) VALUES ($1, $2, $3, $4, $5) RETURNING id, nome, email, tipo, telefone, ativo, criado_em',
-      [nome, email, senhaHash, tipo, telefone]
+      [nome, email.toLowerCase(), senhaHash, tipo, telefone ?? null]
     );
-    logger.info(`admin criou utilizador id=${result.rows[0].id} tipo=${tipo}`);
+    logger.info(`admin criou utilizador id=${result.rows[0].id} tipo=${tipo} por=${req.user?.id}`);
 
     res.status(201).json(result.rows[0]);
   } catch (error: any) {
     if (error.code === '23505') {
       return res.status(400).json({ error: 'Email já cadastrado' });
     }
-    res.status(500).json({ error: error.message });
+    logger.error('Erro ao criar usuário', error);
+    res.status(500).json({ error: 'Erro ao criar usuário' });
   }
 });
 
 // Atualizar usuário (apenas admin/superadmin)
-router.put('/usuarios/:id', adminAuth, async (req: AuthenticatedRequest, res) => {
+router.put('/usuarios/:id', adminAuth, validate(idParamSchema, 'params'), validate(updateUsuarioSchema), async (req: AuthenticatedRequest, res) => {
   try {
     const { id } = req.params;
     const { nome, email, tipo, telefone, ativo } = req.body;
 
-    const userId = parseInt(id);
+    const userId = parseInt(id, 10);
     if (userId === SUPERADMIN_ID) {
       return res.status(403).json({ error: 'Superadmin não pode ser alterado' });
     }
@@ -79,7 +101,7 @@ router.put('/usuarios/:id', adminAuth, async (req: AuthenticatedRequest, res) =>
 
     const result = await pool.query(
       'UPDATE usuarios SET nome = $1, email = $2, tipo = $3, telefone = $4, ativo = $5 WHERE id = $6 RETURNING id, nome, email, tipo, telefone, ativo, criado_em',
-      [nome, email, tipo, telefone, ativo, userId]
+      [nome, email.toLowerCase(), tipo, telefone ?? null, ativo, userId]
     );
 
     if (result.rows.length === 0) {
@@ -88,16 +110,20 @@ router.put('/usuarios/:id', adminAuth, async (req: AuthenticatedRequest, res) =>
 
     res.json(result.rows[0]);
   } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    if (error.code === '23505') {
+      return res.status(400).json({ error: 'Email já cadastrado' });
+    }
+    logger.error(`Erro ao atualizar usuário id=${req.params.id}`, error);
+    res.status(500).json({ error: 'Erro ao atualizar usuário' });
   }
 });
 
 // Excluir usuário (apenas admin/superadmin)
-router.delete('/usuarios/:id', adminAuth, async (req: AuthenticatedRequest, res) => {
+router.delete('/usuarios/:id', adminAuth, validate(idParamSchema, 'params'), async (req: AuthenticatedRequest, res) => {
   try {
     const { id } = req.params;
 
-    const userId = parseInt(id);
+    const userId = parseInt(id, 10);
     if (userId === SUPERADMIN_ID) {
       return res.status(403).json({ error: 'Superadmin não pode ser excluído' });
     }
@@ -110,7 +136,8 @@ router.delete('/usuarios/:id', adminAuth, async (req: AuthenticatedRequest, res)
 
     res.json({ message: 'Usuário excluído com sucesso' });
   } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    logger.error(`Erro ao excluir usuário id=${req.params.id}`, error);
+    res.status(500).json({ error: 'Erro ao excluir usuário' });
   }
 });
 
@@ -119,7 +146,9 @@ router.get('/farmacias', adminAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const result = await pool.query(
       `SELECT id, nome, cnpj, cidade, bairro, rua, numero, cep, telefone, email,
-              responsavel, estado, ativa, criado_em, atualizado_em
+              responsavel, estado, ativa,
+              latitude::float AS latitude, longitude::float AS longitude,
+              criado_em, atualizado_em
        FROM farmacias ORDER BY atualizado_em DESC`
     );
     res.json(result.rows);
@@ -129,27 +158,68 @@ router.get('/farmacias', adminAuth, async (req: AuthenticatedRequest, res) => {
   }
 });
 
-// Criar farmácia (apenas admin/superadmin) — nova adesão entra em "em_analise"
+// Criar farmácia (apenas admin/superadmin) — gera credenciais automáticas para acesso da farmácia
 router.post('/farmacias', adminAuth, validate(createFarmaciaSchema), async (req: AuthenticatedRequest, res) => {
+  const client = await pool.connect();
   try {
-    const { nome, cnpj, cidade, bairro, rua, numero, cep, telefone, email, responsavel, estado } = req.body;
+    const {
+      nome, cnpj, cidade, bairro, rua, numero, cep,
+      telefone, email, responsavel, estado, latitude, longitude,
+    } = req.body;
     const estadoFinal = estado || 'em_analise';
+    const ativaFinal = estadoFinal === 'ativa';
+    const loginEmail = (email && email.trim() ? email.trim() : `far.${cnpj}@cuida.app`).toLowerCase();
 
-    const result = await pool.query(
-      `INSERT INTO farmacias (nome, cnpj, cidade, bairro, rua, numero, cep, telefone, email, responsavel, estado, ativa)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *`,
-      [nome, cnpj, cidade, bairro, rua, numero, cep, telefone ?? null, email ?? null, responsavel ?? null, estadoFinal, estadoFinal === 'ativa']
+    await client.query('BEGIN');
+
+    const existente = await client.query('SELECT id FROM usuarios WHERE LOWER(email) = $1', [loginEmail]);
+    if (existente.rows.length > 0) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Já existe uma conta registada com este e-mail' });
+    }
+
+    const result = await client.query(
+      `INSERT INTO farmacias (nome, cnpj, cidade, bairro, rua, numero, cep, telefone, email, responsavel, estado, ativa, latitude, longitude)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+       RETURNING id, nome, cnpj, cidade, bairro, rua, numero, cep, telefone, email,
+                 responsavel, estado, ativa, latitude::float AS latitude, longitude::float AS longitude,
+                 criado_em, atualizado_em`,
+      [
+        nome, cnpj, cidade, bairro, rua, numero, cep,
+        telefone ?? null, loginEmail, responsavel ?? null,
+        estadoFinal, ativaFinal, latitude ?? null, longitude ?? null,
+      ]
     );
 
+    const senhaTemporaria = `Cuida-${crypto.randomBytes(4).toString('hex')}`;
+    const senhaHash = await bcrypt.hash(senhaTemporaria, 12);
+
+    await client.query(
+      `INSERT INTO usuarios (nome, email, senha, tipo, telefone, ativo)
+       VALUES ($1, $2, $3, 'farmacia', $4, $5)`,
+      [nome, loginEmail, senhaHash, telefone ?? null, ativaFinal]
+    );
+
+    await client.query('COMMIT');
+
     logger.info(`Farmácia criada id=${result.rows[0].id} nif=${cnpj} estado=${estadoFinal} por usuário=${req.user?.id}`);
-    res.status(201).json(result.rows[0]);
+    res.status(201).json({
+      ...result.rows[0],
+      credenciais: {
+        email: loginEmail,
+        senhaTemporaria,
+      },
+    });
   } catch (error: any) {
+    await client.query('ROLLBACK').catch(() => {});
     if (error.code === '23505') {
-      logger.warn(`NIF duplicado no POST /admin/farmacias (usuário=${req.user?.id})`);
-      return res.status(400).json({ error: 'NIF já registado' });
+      logger.warn(`NIF/email duplicado no POST /admin/farmacias (usuário=${req.user?.id})`);
+      return res.status(400).json({ error: 'NIF ou e-mail já registado' });
     }
     logger.error('Erro ao criar farmácia', error);
     res.status(500).json({ error: 'Erro ao criar farmácia' });
+  } finally {
+    client.release();
   }
 });
 
@@ -157,15 +227,26 @@ router.post('/farmacias', adminAuth, validate(createFarmaciaSchema), async (req:
 router.put('/farmacias/:id', adminAuth, validate(idParamSchema, 'params'), validate(updateFarmaciaSchema), async (req: AuthenticatedRequest, res) => {
   try {
     const { id } = req.params;
-    const { nome, cnpj, cidade, bairro, rua, numero, cep, telefone, email, responsavel, estado, ativa } = req.body;
+    const {
+      nome, cnpj, cidade, bairro, rua, numero, cep,
+      telefone, email, responsavel, estado, ativa, latitude, longitude,
+    } = req.body;
     const estadoFinal = estado || (ativa === true ? 'ativa' : 'inativa');
 
     const result = await pool.query(
       `UPDATE farmacias SET nome = $1, cnpj = $2, cidade = $3, bairro = $4, rua = $5, numero = $6,
               cep = $7, telefone = $8, email = $9, responsavel = $10, estado = $11, ativa = $12,
+              latitude = COALESCE($13, latitude), longitude = COALESCE($14, longitude),
               atualizado_em = NOW()
-       WHERE id = $13 RETURNING *`,
-      [nome, cnpj, cidade, bairro, rua, numero, cep, telefone ?? null, email ?? null, responsavel ?? null, estadoFinal, estadoFinal === 'ativa', id]
+       WHERE id = $15
+       RETURNING id, nome, cnpj, cidade, bairro, rua, numero, cep, telefone, email,
+                 responsavel, estado, ativa, latitude::float AS latitude, longitude::float AS longitude,
+                 criado_em, atualizado_em`,
+      [
+        nome, cnpj, cidade, bairro, rua, numero, cep,
+        telefone ?? null, email ?? null, responsavel ?? null,
+        estadoFinal, estadoFinal === 'ativa', latitude ?? null, longitude ?? null, id,
+      ]
     );
 
     if (result.rows.length === 0) {
@@ -303,7 +384,7 @@ router.get('/estafetas', adminAuth, async (req: AuthenticatedRequest, res) => {
   }
 });
 
-router.put('/estafetas/:id', adminAuth, async (req: AuthenticatedRequest, res) => {
+router.put('/estafetas/:id', adminAuth, validate(idParamSchema, 'params'), validate(updateEstafetaSchema), async (req: AuthenticatedRequest, res) => {
   try {
     const { id } = req.params;
     const { ativo } = req.body;
