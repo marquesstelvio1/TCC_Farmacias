@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Sparkles,
+  Activity,
   Plus,
   ArrowUp,
   ArrowRight,
@@ -231,7 +231,7 @@ function ConteudoMarkdown({ texto }: { texto: string }) {
           );
         }
         return (
-          <div key={i} className="rounded-lg border border-emerald-100 bg-[#F1F7F4] p-3.5">
+          <div key={i} className="rounded-lg border border-teal-100 bg-[#F1F6F8] p-3.5">
             <p className="text-sm font-semibold text-gray-900 mb-1.5">{comNegrito(bloco.titulo)}</p>
             <ul className="list-disc pl-4 space-y-1 text-[13px] text-gray-700">
               {bloco.itens.map((item, j) => (
@@ -250,11 +250,11 @@ function AvatarAyla({ tamanho = 'sm' }: { tamanho?: 'sm' | 'md' | 'lg' }) {
     tamanho === 'lg' ? 'w-12 h-12 text-base' : tamanho === 'md' ? 'w-9 h-9 text-sm' : 'w-8 h-8 text-xs';
   return (
     <div
-      className={`${dimensao} rounded-full bg-[#0F2E23] text-[#4ADE80] border border-[#1E4D3B] font-bold flex items-center justify-center shrink-0 select-none relative`}
+      className={`${dimensao} rounded-full bg-[#0B2D39] text-teal-300 border border-[#154A5C] font-bold flex items-center justify-center shrink-0 select-none relative`}
       aria-hidden="true"
     >
       A
-      <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />
+      <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-teal-500 ring-2 ring-white" />
     </div>
   );
 }
@@ -412,10 +412,10 @@ export default function AcompanhamentoAdminPage() {
       {/* Cabeçalho */}
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
         <div>
-          <p className="text-xs font-semibold tracking-widest text-emerald-600 uppercase mb-1">
+          <p className="text-xs font-semibold tracking-widest text-teal-700 uppercase mb-1">
             Acompanhamento operacional
           </p>
-          <h2 className="text-2xl md:text-3xl font-bold text-gray-900">Ayla · Assistente Cuida+</h2>
+          <h2 className="text-2xl md:text-3xl font-bold text-gray-900">Ayla · Operações Cuida+</h2>
           <p className="text-sm md:text-base text-gray-600 mt-1">
             Faz perguntas sobre a operação e revê os sinais identificados pela Ayla.
           </p>
@@ -423,7 +423,7 @@ export default function AcompanhamentoAdminPage() {
         <button
           type="button"
           onClick={criarNovaConversa}
-          className="flex items-center justify-center gap-2 bg-[#0F2E23] hover:bg-[#1E4D3B] text-white px-4 py-2.5 rounded-lg text-sm font-medium transition-colors shrink-0 self-start"
+          className="flex items-center justify-center gap-2 bg-[#0B2D39] hover:bg-[#154A5C] text-white px-4 py-2.5 rounded-lg text-sm font-medium transition-colors shrink-0 self-start"
         >
           <Plus size={16} />
           Nova conversa
@@ -442,7 +442,7 @@ export default function AcompanhamentoAdminPage() {
                 <p className="text-xs text-gray-500">Ayla · {formatarData(ativa.criadoEm)}</p>
               </div>
             </div>
-            <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-full px-2.5 py-1 shrink-0">
+            <span className="text-[11px] font-medium text-teal-700 bg-teal-50 border border-teal-100 rounded-full px-2.5 py-1 shrink-0">
               Só leitura
             </span>
           </div>
@@ -456,7 +456,7 @@ export default function AcompanhamentoAdminPage() {
                 </div>
                 <p className="text-base font-semibold text-gray-900">Olá, sou a Ayla</p>
                 <p className="text-sm text-gray-500 mt-1 max-w-sm">
-                  Sou a assistente operacional da Cuida+. Pergunta-me sobre encomendas, farmácias ou estafetas.
+                  Acompanha encomendas, farmácias e estafetas com consultas rápidas às operações.
                 </p>
               </div>
             )}
@@ -468,7 +468,7 @@ export default function AcompanhamentoAdminPage() {
                     <span className="text-[11px] text-gray-500 mb-1">
                       {nomeEquipa} · {msg.hora}
                     </span>
-                    <div className="max-w-[85%] bg-[#15664A] text-white text-sm rounded-2xl rounded-tr-sm px-4 py-3 whitespace-pre-wrap break-words">
+                    <div className="max-w-[85%] bg-[#0F4C5C] text-white text-sm rounded-2xl rounded-tr-sm px-4 py-3 whitespace-pre-wrap break-words">
                       {msg.content}
                     </div>
                   </div>
@@ -478,7 +478,7 @@ export default function AcompanhamentoAdminPage() {
                       <AvatarAyla tamanho="sm" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <span className="text-[11px] text-gray-500">Ayla · Assistente Cuida+ · {msg.hora}</span>
+                      <span className="text-[11px] text-gray-500">Ayla · Operações Cuida+ · {msg.hora}</span>
                       <div className="mt-1.5 text-sm text-gray-700 leading-relaxed space-y-2.5">
                         <ConteudoMarkdown texto={msg.content} />
                       </div>
@@ -565,12 +565,12 @@ export default function AcompanhamentoAdminPage() {
                 }}
                 placeholder="Escreve uma pergunta para a Ayla sobre as operações..."
                 aria-label="Mensagem para a Ayla"
-                className="flex-1 min-w-0 border border-gray-200 rounded-lg px-4 py-3 text-sm bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 placeholder:text-gray-400"
+                className="flex-1 min-w-0 border border-gray-200 rounded-lg px-4 py-3 text-sm bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600 placeholder:text-gray-400"
               />
               <button
                 type="submit"
                 disabled={enviando || !input.trim()}
-                className="flex items-center gap-2 bg-[#0F2E23] hover:bg-[#1E4D3B] text-white px-5 py-3 rounded-lg text-sm font-medium disabled:opacity-50 transition-colors shrink-0"
+                className="flex items-center gap-2 bg-[#0B2D39] hover:bg-[#154A5C] text-white px-5 py-3 rounded-lg text-sm font-medium disabled:opacity-50 transition-colors shrink-0"
               >
                 {enviando ? (
                   <Loader2 size={16} className="animate-spin" />
@@ -590,25 +590,25 @@ export default function AcompanhamentoAdminPage() {
         {/* ===== Sidebar ===== */}
         <div className="space-y-5">
           {/* Acompanhamento pela Ayla (card escuro) */}
-          <div className="bg-[#0F2E23] rounded-xl p-5 text-white">
+          <div className="bg-[#0B2D39] rounded-xl p-5 text-white">
             <div className="flex items-center gap-2.5 mb-2">
-              <div className="w-8 h-8 rounded-lg bg-[#1E4D3B] flex items-center justify-center shrink-0">
-                <Sparkles size={16} className="text-[#4ADE80]" />
+              <div className="w-8 h-8 rounded-lg bg-[#154A5C] flex items-center justify-center shrink-0">
+                <Activity size={16} className="text-teal-300" />
               </div>
               <h3 className="text-sm font-semibold">Acompanhamento pela Ayla</h3>
             </div>
-            <p className="text-xs text-[#9DBFB2] leading-relaxed">
-              A Ayla destaca pendências para a equipa rever. Não altera registos nem toma decisões.
+            <p className="text-xs text-cyan-100/75 leading-relaxed">
+              Destaca pendências para a equipa rever. Não altera registos nem toma decisões.
             </p>
 
-            <p className="text-[10px] font-semibold tracking-widest text-[#8FB3A8] uppercase mt-5 mb-1">
+            <p className="text-[10px] font-semibold tracking-widest text-cyan-200/60 uppercase mt-5 mb-1">
               Sinais para rever
             </p>
             <Link
               to="/admin/farmacias"
-              className="flex items-center justify-between py-2.5 border-t border-[#1B4436] group"
+              className="flex items-center justify-between py-2.5 border-t border-[#144354] group"
             >
-              <span className="text-sm text-[#9DBFB2] group-hover:text-white transition-colors">
+              <span className="text-sm text-cyan-100/80 group-hover:text-white transition-colors">
                 Adesões de farmácias
               </span>
               <span className="text-sm font-bold text-white tabular-nums">
@@ -617,16 +617,16 @@ export default function AcompanhamentoAdminPage() {
             </Link>
             <Link
               to="/admin/usuarios"
-              className="flex items-center justify-between py-2.5 border-t border-[#1B4436] group"
+              className="flex items-center justify-between py-2.5 border-t border-[#144354] group"
             >
-              <span className="text-sm text-[#9DBFB2] group-hover:text-white transition-colors">
+              <span className="text-sm text-cyan-100/80 group-hover:text-white transition-colors">
                 Inscrições de estafetas
               </span>
               <span className="text-sm font-bold text-white tabular-nums">
                 {valorSinal(sinais?.estafetasAnalise)}
               </span>
             </Link>
-            <p className="text-xs text-[#8FB3A8] mt-3">
+            <p className="text-xs text-cyan-200/60 mt-3">
               {analiseEm
                 ? `Última análise: hoje, ${formatarHora(analiseEm)}`
                 : 'Última análise: —'}

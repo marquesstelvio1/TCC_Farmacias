@@ -14,6 +14,8 @@ import LoginEstafetaPage from '../pages/estafeta/LoginEstafetaPage';
 import RegistroEstafetaPage from '../pages/estafeta/RegistroEstafetaPage';
 import AcompanhamentoAdminPage from '../pages/admin/AcompanhamentoAdminPage';
 import AdminLayout from '../pages/admin/AdminLayout';
+import FarmaciaPage from '../pages/farmacia/index';
+import LoginFarmaciaPage from '../pages/farmacia/LoginFarmaciaPage';
 
 // Protected route for admin pages
 function AdminProtectedRoute() {
@@ -29,7 +31,8 @@ export default function AppRoutes() {
       <Route path="/" element={<Navigate to={`/${persona}`} replace />} />
       <Route path="/login" element={<div>Login</div>} />
       <Route path="/cliente" element={<ClientePage />} />
-      <Route path="/farmacia" element={<div>Página Farmácia</div>} />
+      <Route path="/farmacia/login" element={<LoginFarmaciaPage />} />
+      <Route path="/farmacia" element={<FarmaciaPage />} />
       <Route path="/estafeta" element={<div>Página Estafeta</div>} />
       <Route path="/estafeta/login" element={<LoginEstafetaPage />} />
       <Route path="/estafeta/registro" element={<RegistroEstafetaPage />} />

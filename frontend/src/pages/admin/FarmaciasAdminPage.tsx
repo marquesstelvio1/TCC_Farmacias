@@ -19,6 +19,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import type { Pharmacy } from '../../services/adminApi';
 import { adminApi } from '../../services/adminApi';
+import { FarmaciasSkeleton } from '../../components/Skeleton';
 import { MapContainer, TileLayer, Marker, Circle, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 
@@ -30,25 +31,24 @@ const LOCALIDADES = [
   'Namibe', 'Uíge', 'Malanje', 'Saurimo', 'Dundo', 'Menongue', 'Sumbe', 'Ondjiva',
 ];
 
-type Estado = 'ativa' | 'em_analise' | 'inativa';
+type Estado = 'ativa' | 'inativa';
 
 const ESTADOS: Record<Estado, { label: string; dot: string; badge: string }> = {
   ativa: { label: 'Ativa', dot: 'bg-emerald-500', badge: 'bg-emerald-50 text-emerald-700' },
-  em_analise: { label: 'Em análise', dot: 'bg-amber-500', badge: 'bg-amber-50 text-amber-700' },
-  inativa: { label: 'Inativa', dot: 'bg-gray-400', badge: 'bg-gray-100 text-gray-600' },
+  inativa: { label: 'Suspensa', dot: 'bg-red-500', badge: 'bg-red-50 text-red-700' },
 };
 
 const ABAS = [
   { id: 'todas', label: 'Todas' },
   { id: 'ativas', label: 'Ativas' },
-  { id: 'em_analise', label: 'Em análise' },
-  { id: 'inativas', label: 'Inativas' },
+  { id: 'suspensas', label: 'Suspensas' },
 ] as const;
 
 type AbaId = (typeof ABAS)[number]['id'];
 
 function estadoDe(f: Pharmacy): Estado {
-  return (f.estado || (f.ativa ? 'ativa' : 'inativa')) as Estado;
+  if (f.estado === 'ativa' || (f.estado !== 'inativa' && f.ativa)) return 'ativa';
+  return 'inativa';
 }
 
 function codigoFar(id: number): string {
@@ -236,6 +236,18 @@ export default function FarmaciasAdminPage() {
     senhaTemporaria: string;
   } | null>(null);
   const [copiado, setCopiado] = useState(false);
+  const [verCredenciaisModal, setVerCredenciaisModal] = useState<Pharmacy | null>(null);
+  const [senhaVerificacao, setSenhaVerificacao] = useState('');
+  const [regenerarSenha, setRegenerarSenha] = useState(false);
+  const [verificandoCredenciais, setVerificandoCredenciais] = useState(false);
+  const [erroVerificacao, setErroVerificacao] = useState('');
+  const [credenciaisConsultadas, setCredenciaisConsultadas] = useState<{
+    nomeFarmacia: string;
+    email: string;
+    contaAtiva: boolean;
+    senhaTemporaria?: string;
+  } | null>(null);
+  const [copiadoConsulta, setCopiadoConsulta] = useState(false);
 
   const carregar = async () => {
     if (!token) return;
@@ -293,7 +305,7 @@ export default function FarmaciasAdminPage() {
     () => ({
       total: farmacias.length,
       ativas: farmacias.filter((f) => estadoDe(f) === 'ativa').length,
-      emAnalise: farmacias.filter((f) => estadoDe(f) === 'em_analise').length,
+      suspensas: farmacias.filter((f) => estadoDe(f) === 'inativa').length,
     }),
     [farmacias]
   );
@@ -307,8 +319,7 @@ export default function FarmaciasAdminPage() {
     const termo = busca.trim().toLowerCase();
     const lista = farmacias.filter((f) => {
       if (aba === 'ativas' && estadoDe(f) !== 'ativa') return false;
-      if (aba === 'em_analise' && estadoDe(f) !== 'em_analise') return false;
-      if (aba === 'inativas' && estadoDe(f) !== 'inativa') return false;
+      if (aba === 'suspensas' && estadoDe(f) !== 'inativa') return false;
       if (filtroLocalidade && f.cidade !== filtroLocalidade) return false;
       if (!termo) return true;
       return [f.nome, f.cnpj, f.cidade, f.bairro]
@@ -501,7 +512,7 @@ export default function FarmaciasAdminPage() {
         longitude: form.longitude,
       };
       if (modal.modo === 'criar') {
-        const criada = await adminApi.criarFarmacia(token, { ...payload, estado: 'em_analise' });
+        const criada = await adminApi.criarFarmacia(token, { ...payload, estado: 'ativa' });
         setModal(null);
         if (criada.credenciais) {
           setCopiado(false);
@@ -527,6 +538,65 @@ export default function FarmaciasAdminPage() {
     }
   };
 
+  const abrirVerCredenciais = (f: Pharmacy) => {
+    setVerCredenciaisModal(f);
+    setSenhaVerificacao('');
+    setRegenerarSenha(false);
+    setErroVerificacao('');
+    setCredenciaisConsultadas(null);
+    setCopiadoConsulta(false);
+  };
+
+  const consultarCredenciais = async (e?: React.FormEvent, forcarRegenerar = false) => {
+    e?.preventDefault();
+    if (!token || !verCredenciaisModal) return;
+    if (!senhaVerificacao.trim()) {
+      setErroVerificacao('Introduza a sua palavra-passe para continuar');
+      return;
+    }
+    try {
+      setVerificandoCredenciais(true);
+      setErroVerificacao('');
+      const dados = await adminApi.verCredenciaisFarmacia(
+        token,
+        verCredenciaisModal.id,
+        senhaVerificacao,
+        forcarRegenerar || regenerarSenha
+      );
+      setCredenciaisConsultadas(dados);
+      setCopiadoConsulta(false);
+    } catch (err: any) {
+      setErroVerificacao(err.message || 'Falha na verificação');
+    } finally {
+      setVerificandoCredenciais(false);
+    }
+  };
+
+  const alternarEstado = async (f: Pharmacy) => {
+    if (!token) return;
+    const novoEstado: Estado = estadoDe(f) === 'ativa' ? 'inativa' : 'ativa';
+    try {
+      setError('');
+      await adminApi.atualizarFarmacia(token, f.id, {
+        nome: f.nome,
+        cnpj: f.cnpj,
+        cidade: f.cidade,
+        bairro: f.bairro,
+        rua: f.rua,
+        numero: f.numero,
+        cep: f.cep || '',
+        telefone: f.telefone || '',
+        email: f.email || '',
+        responsavel: f.responsavel || '',
+        estado: novoEstado,
+        ativa: novoEstado === 'ativa',
+      });
+      await carregar();
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
   const excluir = async (f: Pharmacy) => {
     if (!token) return;
     if (!confirm(`Pretende excluir a farmácia "${f.nome}"?`)) return;
@@ -546,7 +616,7 @@ export default function FarmaciasAdminPage() {
   const cards = [
     { label: 'Farmácias na rede', valor: contagens.total, destaque: true },
     { label: 'Ativas', valor: contagens.ativas, destaque: false },
-    { label: 'Em análise', valor: contagens.emAnalise, destaque: false },
+    { label: 'Suspensas', valor: contagens.suspensas, destaque: false },
   ];
 
   return (
@@ -554,7 +624,7 @@ export default function FarmaciasAdminPage() {
       {/* Cabeçalho */}
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
         <div>
-          <p className="text-xs font-semibold tracking-widest text-emerald-600 uppercase mb-1">
+          <p className="text-xs font-semibold tracking-widest text-teal-700 uppercase mb-1">
             Gestão da plataforma
           </p>
           <h2 className="text-2xl md:text-3xl font-bold text-gray-900">Farmácias</h2>
@@ -564,7 +634,7 @@ export default function FarmaciasAdminPage() {
         </div>
         <button
           onClick={abrirCriar}
-          className="flex items-center justify-center gap-2 bg-[#0F2E23] hover:bg-[#1E4D3B] text-white px-4 py-2.5 rounded-lg text-sm font-medium transition-colors shrink-0 self-start"
+          className="flex items-center justify-center gap-2 bg-[#0B2D39] hover:bg-[#154A5C] text-white px-4 py-2.5 rounded-lg text-sm font-medium transition-colors shrink-0 self-start"
         >
           <Plus size={16} />
           Nova farmácia
@@ -578,10 +648,7 @@ export default function FarmaciasAdminPage() {
       )}
 
       {loading && farmacias.length === 0 ? (
-        <div className="text-center py-16">
-          <Loader2 size={32} className="text-emerald-500 animate-spin mx-auto" />
-          <p className="mt-3 text-sm text-gray-600">A carregar farmácias...</p>
-        </div>
+        <FarmaciasSkeleton />
       ) : (
         <>
           {/* Cartões */}
@@ -590,7 +657,7 @@ export default function FarmaciasAdminPage() {
               <div
                 key={c.label}
                 className={`rounded-xl p-5 border ${
-                  c.destaque ? 'bg-[#EFF6F2] border-emerald-100' : 'bg-white border-gray-200'
+                  c.destaque ? 'bg-[#EFF6F8] border-teal-100' : 'bg-white border-gray-200'
                 }`}
               >
                 <p className="text-sm text-gray-600">{c.label}</p>
@@ -743,8 +810,8 @@ export default function FarmaciasAdminPage() {
                                   return;
                                 }
                                 const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                                const ALTURA = 78;
-                                const LARGURA = 144;
+                                const ALTURA = 152;
+                                const LARGURA = 172;
                                 const abrirParaCima = r.bottom + ALTURA + 8 > window.innerHeight;
                                 setMenuPos({
                                   top: abrirParaCima ? r.top - ALTURA - 4 : r.bottom + 4,
@@ -767,7 +834,7 @@ export default function FarmaciasAdminPage() {
                                   }}
                                 />
                                 <div
-                                  className="fixed z-50 w-36 bg-white border border-gray-200 rounded-lg shadow-lg overflow-hidden text-left"
+                                  className="fixed z-50 w-44 bg-white border border-gray-200 rounded-lg shadow-lg overflow-hidden text-left"
                                   style={{ top: menuPos.top, left: menuPos.left }}
                                 >
                                   <button
@@ -780,6 +847,29 @@ export default function FarmaciasAdminPage() {
                                   >
                                     <Pencil size={14} />
                                     Editar
+                                  </button>
+                                  <button
+                                    onClick={() => {
+                                      setMenuId(null);
+                                      setMenuPos(null);
+                                      abrirVerCredenciais(f);
+                                    }}
+                                    className="w-full flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                                  >
+                                    <KeyRound size={14} />
+                                    Ver credenciais
+                                  </button>
+                                  <button
+                                    onClick={() => {
+                                      setMenuId(null);
+                                      setMenuPos(null);
+                                      alternarEstado(f);
+                                    }}
+                                    className={`w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-gray-50 ${
+                                      estadoDe(f) === 'ativa' ? 'text-amber-700' : 'text-emerald-700'
+                                    }`}
+                                  >
+                                    {estadoDe(f) === 'ativa' ? 'Suspender' : 'Ativar'}
                                   </button>
                                   <button
                                     onClick={() => {
@@ -1119,7 +1209,7 @@ export default function FarmaciasAdminPage() {
                 <button
                   type="submit"
                   disabled={salvando}
-                  className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#0F2E23] hover:bg-[#1E4D3B] text-white text-sm font-medium disabled:opacity-50 transition-colors"
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#0B2D39] hover:bg-[#154A5C] text-white text-sm font-medium disabled:opacity-50 transition-colors"
                 >
                   {salvando && <Loader2 size={15} className="animate-spin" />}
                   {modal.modo === 'criar' ? 'Criar farmácia e gerar acesso' : 'Guardar alterações'}
@@ -1165,22 +1255,179 @@ export default function FarmaciasAdminPage() {
               <button
                 type="button"
                 onClick={() => {
-                  const texto = `Acesso Cuida+ (${credenciaisGeradas.nomeFarmacia})\nE-mail: ${credenciaisGeradas.email}\nPalavra-passe: ${credenciaisGeradas.senhaTemporaria}`;
-                  navigator.clipboard?.writeText(texto).then(() => setCopiado(true)).catch(() => {});
+                  navigator.clipboard
+                    ?.writeText(credenciaisGeradas.senhaTemporaria)
+                    .then(() => setCopiado(true))
+                    .catch(() => {});
                 }}
                 className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-gray-200 text-sm text-gray-700 hover:bg-gray-50"
               >
                 {copiado ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
-                {copiado ? 'Copiado!' : 'Copiar credenciais'}
+                {copiado ? 'Copiada!' : 'Copiar palavra-passe'}
               </button>
               <button
                 type="button"
                 onClick={() => setCredenciaisGeradas(null)}
-                className="px-4 py-2 rounded-lg bg-[#0F2E23] hover:bg-[#1E4D3B] text-white text-sm font-medium"
+                className="px-4 py-2 rounded-lg bg-[#0B2D39] hover:bg-[#154A5C] text-white text-sm font-medium"
               >
                 Concluir
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de verificação e visualização de credenciais */}
+      {verCredenciaisModal && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-black/40"
+            onClick={() => !verificandoCredenciais && setVerCredenciaisModal(null)}
+          />
+          <div className="relative bg-white rounded-xl shadow-xl w-full max-w-md p-6 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center shrink-0">
+                  <KeyRound size={18} className="text-emerald-600" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-gray-900">Credenciais da farmácia</h3>
+                  <p className="text-xs text-gray-500 mt-0.5">{verCredenciaisModal.nome}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setVerCredenciaisModal(null)}
+                disabled={verificandoCredenciais}
+                className="p-1 text-gray-400 hover:text-gray-600 rounded-lg"
+                aria-label="Fechar"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {!credenciaisConsultadas ? (
+              <form onSubmit={(e) => consultarCredenciais(e, false)} className="space-y-4">
+                <p className="text-xs text-gray-600">
+                  Por segurança, confirme a sua palavra-passe de administrador para aceder às credenciais desta farmácia.
+                </p>
+
+                {erroVerificacao && (
+                  <div className="bg-red-50 border border-red-200 text-red-700 text-xs p-2.5 rounded-lg">
+                    {erroVerificacao}
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">
+                    Palavra-passe do administrador
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    autoFocus
+                    value={senhaVerificacao}
+                    onChange={(e) => setSenhaVerificacao(e.target.value)}
+                    placeholder="Introduza a sua palavra-passe"
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+
+                <label className="flex items-center gap-2 text-xs text-gray-600 select-none cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={regenerarSenha}
+                    onChange={(e) => setRegenerarSenha(e.target.checked)}
+                    className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  Gerar nova palavra-passe temporária (substitui a atual)
+                </label>
+
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setVerCredenciaisModal(null)}
+                    disabled={verificandoCredenciais}
+                    className="px-4 py-2 rounded-lg border border-gray-200 text-sm text-gray-700 hover:bg-gray-50"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={verificandoCredenciais}
+                    className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0B2D39] hover:bg-[#154A5C] text-white text-sm font-medium disabled:opacity-50"
+                  >
+                    {verificandoCredenciais && <Loader2 size={15} className="animate-spin" />}
+                    Verificar e ver
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="space-y-4">
+                {erroVerificacao && (
+                  <div className="bg-red-50 border border-red-200 text-red-700 text-xs p-2.5 rounded-lg">
+                    {erroVerificacao}
+                  </div>
+                )}
+
+                <div className="bg-gray-50 border border-gray-200 rounded-lg p-3.5 space-y-2.5 text-sm">
+                  <div>
+                    <p className="text-[11px] font-medium text-gray-500 uppercase">E-mail de acesso</p>
+                    <p className="font-mono text-gray-900 break-all">{credenciaisConsultadas.email}</p>
+                  </div>
+
+                  {credenciaisConsultadas.senhaTemporaria ? (
+                    <div>
+                      <p className="text-[11px] font-medium text-gray-500 uppercase">
+                        Nova palavra-passe temporária
+                      </p>
+                      <p className="font-mono font-semibold text-emerald-700 select-all">
+                        {credenciaisConsultadas.senhaTemporaria}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="pt-1 border-t border-gray-200 flex items-center justify-between gap-2">
+                      <p className="text-xs text-gray-500">
+                        A palavra-passe atual é encriptada e não pode ser exibida.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => consultarCredenciais(undefined, true)}
+                        disabled={verificandoCredenciais}
+                        className="shrink-0 text-xs font-medium text-emerald-700 hover:text-emerald-800 underline disabled:opacity-50"
+                      >
+                        {verificandoCredenciais ? 'A gerar...' : 'Gerar nova senha'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const texto = credenciaisConsultadas.senhaTemporaria || credenciaisConsultadas.email;
+                      navigator.clipboard?.writeText(texto).then(() => setCopiadoConsulta(true)).catch(() => {});
+                    }}
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-gray-200 text-sm text-gray-700 hover:bg-gray-50"
+                  >
+                    {copiadoConsulta ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
+                    {copiadoConsulta
+                      ? 'Copiado!'
+                      : credenciaisConsultadas.senhaTemporaria
+                      ? 'Copiar palavra-passe'
+                      : 'Copiar e-mail'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setVerCredenciaisModal(null)}
+                    className="px-4 py-2 rounded-lg bg-[#0B2D39] hover:bg-[#154A5C] text-white text-sm font-medium"
+                  >
+                    Concluir
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

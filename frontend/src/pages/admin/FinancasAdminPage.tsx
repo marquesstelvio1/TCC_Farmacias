@@ -1,7 +1,12 @@
-import React, { useState, useEffect } from 'react';
-import { DollarSign, TrendingUp, Package, CheckCircle, AlertCircle, X } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { DollarSign, TrendingUp, Package, CheckCircle, AlertCircle, X, Search, Store } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { adminApi, MetricasFinanceiras, ResumoEstafeta } from '../../services/adminApi';
+import {
+  adminApi,
+  MetricasFinanceiras,
+  FaturamentoFarmaciasResponse,
+} from '../../services/adminApi';
+import { FinancasSkeleton, Skeleton } from '../../components/Skeleton';
 
 type Tab = 'farmacias' | 'estafetas';
 
@@ -19,8 +24,29 @@ interface EstafetaFinanceiro {
 
 const num = (v: string | number | null | undefined) => Number(v ?? 0);
 
+function gerarOpcoesMeses(qtd = 6): { valor: string; label: string; extenso: string }[] {
+  const opcoes: { valor: string; label: string; extenso: string }[] = [];
+  const hoje = new Date();
+  for (let i = 0; i < qtd; i++) {
+    const d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
+    const valor = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const extenso = d.toLocaleDateString('pt-PT', { month: 'long', year: 'numeric' });
+    opcoes.push({
+      valor,
+      label: i === 0 ? 'Mês atual' : extenso.charAt(0).toUpperCase() + extenso.slice(1),
+      extenso,
+    });
+  }
+  return opcoes;
+}
+
 export default function FinancasAdminPage() {
   const { token } = useAuth();
+  const opcoesMeses = useMemo(() => gerarOpcoesMeses(6), []);
+  const [mesSelecionado, setMesSelecionado] = useState(opcoesMeses[0].valor);
+  const [buscaFarmacia, setBuscaFarmacia] = useState('');
+  const [faturamento, setFaturamento] = useState<FaturamentoFarmaciasResponse | null>(null);
+  const [loadingFaturamento, setLoadingFaturamento] = useState(false);
   const [metricas, setMetricas] = useState<MetricasFinanceiras | null>(null);
   const [estafetas, setEstafetas] = useState<EstafetaFinanceiro[]>([]);
   const [parceirosAtivos, setParceirosAtivos] = useState(0);
@@ -42,12 +68,14 @@ export default function FinancasAdminPage() {
     try {
       setLoading(true);
       setError('');
-      const [m, resumo, farmacias] = await Promise.all([
+      const [m, resumo, farmacias, fat] = await Promise.all([
         adminApi.getMetricasFinanceiras(token),
         adminApi.getResumoEstafetas(token),
         adminApi.getFarmacias(token),
+        adminApi.getFaturamentoFarmacias(token, mesSelecionado),
       ]);
       setMetricas(m);
+      setFaturamento(fat);
       setEstafetas(resumo.map((r) => ({
         id: r.id,
         nome: r.nome,
@@ -122,6 +150,30 @@ export default function FinancasAdminPage() {
   const recargasRejeitadas = 0;
   const saldoAtual = ganhosPeriodo - ganhosPagos;
 
+  const handleChangeMes = async (novoMes: string) => {
+    setMesSelecionado(novoMes);
+    if (!token) return;
+    try {
+      setLoadingFaturamento(true);
+      const fat = await adminApi.getFaturamentoFarmacias(token, novoMes);
+      setFaturamento(fat);
+    } catch (err: any) {
+      setError(err.message || 'Erro ao carregar faturamento do mês');
+    } finally {
+      setLoadingFaturamento(false);
+    }
+  };
+
+  const farmaciasFiltradas = useMemo(() => {
+    const lista = faturamento?.farmacias ?? [];
+    const termo = buscaFarmacia.trim().toLowerCase();
+    if (!termo) return lista;
+    return lista.filter((f) => f.nome.toLowerCase().includes(termo));
+  }, [faturamento, buscaFarmacia]);
+
+  const mesExtenso =
+    opcoesMeses.find((o) => o.valor === mesSelecionado)?.extenso || mesSelecionado;
+
   const formatKz = (valor: number) => {
     return new Intl.NumberFormat('pt-AO', {
       style: 'currency',
@@ -131,14 +183,14 @@ export default function FinancasAdminPage() {
   };
 
   if (loading) {
-    return <div className="p-6 text-center text-gray-500 text-sm">Carregando...</div>;
+    return <FinancasSkeleton />;
   }
 
   return (
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-xs font-semibold tracking-widest text-emerald-600 uppercase mb-1">
+          <p className="text-xs font-semibold tracking-widest text-teal-700 uppercase mb-1">
             GESTÃO FINANCEIRA
           </p>
           <h1 className="text-2xl font-bold text-gray-900">Finanças</h1>
@@ -166,7 +218,7 @@ export default function FinancasAdminPage() {
             onClick={() => setTab(t)}
             className={`px-4 py-3 text-sm font-medium transition-colors border-b-2 ${
               tab === t
-                ? 'border-emerald-600 text-emerald-600'
+                ? 'border-teal-600 text-teal-700'
                 : 'border-transparent text-gray-500 hover:text-gray-700'
             }`}
           >
@@ -266,6 +318,182 @@ export default function FinancasAdminPage() {
               </div>
               <p className="text-2xl font-bold text-gray-900">{parceirosAtivos}</p>
             </div>
+          </div>
+
+          {/* Faturamento Mensal por Farmácia */}
+          <div className="bg-gray-50/60 border border-gray-200/80 rounded-2xl p-6 space-y-5">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <h2 className="text-xl font-bold text-gray-900">Faturamento Mensal por Farmácia</h2>
+                <p className="text-sm text-gray-500 mt-0.5">
+                  Consulte os valores do período antes de preparar a liquidação. Não efetue pagamentos nesta tela.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <select
+                  value={mesSelecionado}
+                  onChange={(e) => handleChangeMes(e.target.value)}
+                  aria-label="Selecionar mês"
+                  className="bg-white border border-gray-200 rounded-xl px-4 py-2 text-sm font-medium text-gray-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                >
+                  {opcoesMeses.map((o) => (
+                    <option key={o.valor} value={o.valor}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+                <div className="relative">
+                  <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <input
+                    type="text"
+                    placeholder="Buscar farmácia..."
+                    value={buscaFarmacia}
+                    onChange={(e) => setBuscaFarmacia(e.target.value)}
+                    className="bg-white border border-gray-200 rounded-xl pl-10 pr-4 py-2 text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-teal-600 w-56"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {loadingFaturamento ? (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {Array.from({ length: 3 }).map((_, i) => (
+                    <div key={i} className="bg-white p-5 rounded-2xl border border-gray-200 space-y-2">
+                      <Skeleton className="h-3 w-36" />
+                      <Skeleton className="h-8 w-40" />
+                      <Skeleton className="h-3 w-32" />
+                    </div>
+                  ))}
+                </div>
+                <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-3">
+                  {Array.from({ length: 3 }).map((_, i) => (
+                    <div key={i} className="flex items-center justify-between py-2">
+                      <Skeleton className="h-5 w-48" />
+                      <Skeleton className="h-4 w-24" />
+                      <Skeleton className="h-4 w-24" />
+                      <Skeleton className="h-4 w-12" />
+                      <Skeleton className="h-4 w-20" />
+                      <Skeleton className="h-4 w-24" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <>
+                {/* 3 Cartões de resumo do período */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="bg-white p-5 rounded-2xl border border-gray-200/90 shadow-sm">
+                    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                      Faturamento do período
+                    </p>
+                    <p className="text-2xl font-bold text-indigo-700 mt-1.5">
+                      {formatKz(faturamento?.faturamento_periodo ?? 0)}
+                    </p>
+                    <p className="text-xs text-gray-400 mt-1">{mesExtenso}</p>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-2xl border border-gray-200/90 shadow-sm">
+                    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                      Lucro da plataforma
+                    </p>
+                    <p className="text-2xl font-bold text-blue-600 mt-1.5">
+                      {formatKz(faturamento?.lucro_plataforma ?? 0)}
+                    </p>
+                    <p className="text-xs text-gray-400 mt-1">
+                      Taxa configurada: {faturamento?.taxa_comissao ?? 10}%
+                    </p>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-2xl border border-emerald-200 shadow-sm">
+                    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                      Total a liquidar
+                    </p>
+                    <p className="text-2xl font-bold text-emerald-700 mt-1.5">
+                      {formatKz(faturamento?.total_a_liquidar ?? 0)}
+                    </p>
+                    <p className="text-xs text-gray-400 mt-1">
+                      Pedidos entregues e ainda não liquidados
+                    </p>
+                  </div>
+                </div>
+
+                {/* Tabela de faturamento por farmácia */}
+                <div className="bg-white rounded-2xl border border-gray-200/90 overflow-hidden shadow-sm">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead className="bg-gray-50/80 border-b border-gray-100">
+                        <tr>
+                          <th className="px-6 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                            Farmácia
+                          </th>
+                          <th className="px-4 py-3.5 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                            Faturamento
+                          </th>
+                          <th className="px-4 py-3.5 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                            Concluído
+                          </th>
+                          <th className="px-4 py-3.5 text-center text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                            Pedidos
+                          </th>
+                          <th className="px-4 py-3.5 text-right text-xs font-semibold text-blue-600 uppercase tracking-wider">
+                            Lucro
+                          </th>
+                          <th className="px-6 py-3.5 text-right text-xs font-semibold text-emerald-700 uppercase tracking-wider">
+                            Valor a liquidar
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
+                        {farmaciasFiltradas.length === 0 ? (
+                          <tr>
+                            <td colSpan={6} className="px-6 py-10 text-center text-gray-500">
+                              Nenhuma farmácia encontrada para este filtro.
+                            </td>
+                          </tr>
+                        ) : (
+                          farmaciasFiltradas.map((f) => {
+                            const ativa = f.estado === 'ativa' || (f.estado !== 'inativa' && f.ativa);
+                            return (
+                              <tr key={f.id} className="hover:bg-gray-50/60 transition-colors">
+                                <td className="px-6 py-4">
+                                  <div className="flex items-center gap-3">
+                                    <div className="w-9 h-9 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                                      <Store size={17} />
+                                    </div>
+                                    <div>
+                                      <p className="font-semibold text-gray-900">{f.nome}</p>
+                                      <p className={`text-xs ${ativa ? 'text-gray-500' : 'text-red-600'}`}>
+                                        {ativa ? 'Ativa' : 'Suspensa'}
+                                      </p>
+                                    </div>
+                                  </div>
+                                </td>
+                                <td className="px-4 py-4 text-right font-semibold text-gray-900 whitespace-nowrap">
+                                  {formatKz(f.faturamento)}
+                                </td>
+                                <td className="px-4 py-4 text-right text-gray-600 whitespace-nowrap">
+                                  {formatKz(f.concluido)}
+                                </td>
+                                <td className="px-4 py-4 text-center text-gray-600 whitespace-nowrap">
+                                  {f.pedidos_entregues}/{f.pedidos_total}
+                                </td>
+                                <td className="px-4 py-4 text-right font-semibold text-blue-600 whitespace-nowrap">
+                                  {formatKz(f.lucro)}
+                                </td>
+                                <td className="px-6 py-4 text-right font-bold text-emerald-700 whitespace-nowrap">
+                                  {formatKz(f.valor_a_liquidar)}
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </>
       )}

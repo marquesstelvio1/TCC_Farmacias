@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Upload, X, Image as ImageIcon, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { adminApi, Marca } from '../../services/adminApi';
+import { MarcasSkeleton } from '../../components/Skeleton';
 
 export default function MarcasAdminPage() {
   const { token } = useAuth();
@@ -94,14 +95,14 @@ export default function MarcasAdminPage() {
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-xs font-semibold tracking-widest text-emerald-600 uppercase mb-1">
+          <p className="text-xs font-semibold tracking-widest text-teal-700 uppercase mb-1">
             GESTÃO DE MARCAS
           </p>
           <h1 className="text-2xl font-bold text-gray-900">Gerenciamento de Logos</h1>
         </div>
         <button
           onClick={() => setCreateModal(true)}
-          className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-medium transition-colors"
+          className="flex items-center gap-2 px-4 py-2 bg-[#0B2D39] hover:bg-[#154A5C] text-white rounded-lg text-sm font-medium transition-colors"
         >
           <Plus size={16} />
           Nova marca
@@ -123,7 +124,7 @@ export default function MarcasAdminPage() {
       </div>
 
       {loading ? (
-        <div className="p-8 text-center text-gray-500 text-sm">Carregando...</div>
+        <MarcasSkeleton />
       ) : marcas.length === 0 ? (
         <div className="p-8 text-center text-gray-500 text-sm">
           Nenhuma marca cadastrada. Clique em "Nova marca" para começar.
@@ -165,9 +166,13 @@ export default function MarcasAdminPage() {
                 </div>
               )}
 
+              <p className="mt-3 text-xs text-gray-500 text-center">
+                {marca.farmacias_count ?? 0} farmácia(s) · {marca.produtos_count ?? 0} produto(s)
+              </p>
+
               <button
                 onClick={() => setUploadModal(marca)}
-                className="w-full mt-4 flex items-center justify-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-medium transition-colors"
+                className="w-full mt-3 flex items-center justify-center gap-2 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-sm font-medium transition-colors"
               >
                 <Upload size={16} />
                 {marca.logo_url ? 'Alterar logo' : 'Adicionar logo'}
@@ -206,7 +211,7 @@ export default function MarcasAdminPage() {
               />
               <label
                 htmlFor={`upload-${uploadModal.id}`}
-                className={`inline-block mt-4 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-medium cursor-pointer transition-colors ${saving ? 'opacity-60 pointer-events-none' : ''}`}
+                className={`inline-block mt-4 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-sm font-medium cursor-pointer transition-colors ${saving ? 'opacity-60 pointer-events-none' : ''}`}
               >
                 {saving ? 'Enviando...' : 'Selecionar arquivo'}
               </label>
@@ -240,7 +245,7 @@ export default function MarcasAdminPage() {
                   required
                   maxLength={255}
                   autoFocus
-                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-600"
                   placeholder="Ex.: Pfizer"
                 />
               </div>
@@ -255,7 +260,7 @@ export default function MarcasAdminPage() {
                 <button
                   type="submit"
                   disabled={saving || !novaNome.trim()}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-60"
+                  className="px-4 py-2 bg-[#0B2D39] hover:bg-[#154A5C] text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-60"
                 >
                   {saving ? 'Criando...' : 'Criar marca'}
                 </button>

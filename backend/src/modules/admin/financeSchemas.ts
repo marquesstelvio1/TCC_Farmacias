@@ -35,3 +35,7 @@ export const estafetaLiquidacaoSchema = z.object({
 export const confirmarSchema = z.object({
   transacao_id: z.number().int().positive().optional(),
 });
+
+export const faturamentoFarmaciasQuerySchema = z.object({
+  mes: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Mês inválido (use YYYY-MM)').optional(),
+});

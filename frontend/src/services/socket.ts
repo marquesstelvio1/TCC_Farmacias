@@ -20,7 +20,7 @@ const CHAVES_TOKEN = ['admin_token', 'estafeta_token', 'cliente_token', 'farmaci
 
 function detectarToken(): string | null {
   for (const chave of CHAVES_TOKEN) {
-    const valor = localStorage.getItem(chave);
+    const valor = sessionStorage.getItem(chave) || localStorage.getItem(chave);
     if (valor) return valor;
   }
   return null;
@@ -29,7 +29,11 @@ function detectarToken(): string | null {
 export function connectSocket(token?: string): Socket {
   const t = token || detectarToken();
   if (!t) throw new Error('Sem token de sessão para ligar ao WebSocket');
-  if (socket?.connected) return socket;
+  const currentAuth = socket?.auth as { token?: string } | undefined;
+  if (socket && currentAuth?.token === t) {
+    if (!socket.connected) socket.connect();
+    return socket;
+  }
 
   socket?.disconnect();
   socket = io('/', {

@@ -1,79 +1,86 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { disconnectSocket } from '../services/socket';
+import { limparSessao, obterSessaoValida, salvarSessao, tokenExpirado } from '../utils/session';
+
+interface AdminUsuario {
+  id: number;
+  nome: string;
+  email: string;
+  tipo: string;
+  ativo: boolean;
+}
 
 interface AuthContextType {
   token: string | null;
-  usuario: {
-    id: number;
-    nome: string;
-    email: string;
-    tipo: string;
-    ativo: boolean;
-  } | null;
+  usuario: AdminUsuario | null;
   isAdmin: boolean;
-  login: (token: string, usuario: any) => void;
+  login: (token: string, usuario: AdminUsuario) => void;
   logout: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
-
-function tokenExpirado(jwtToken: string | null): boolean {
-  if (!jwtToken) return true;
-  try {
-    const partes = jwtToken.split('.');
-    if (partes.length !== 3) return true;
-    const base64 = partes[1].replace(/-/g, '+').replace(/_/g, '/');
-    const payload = JSON.parse(atob(base64));
-    if (typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now()) {
-      return true;
-    }
-    return false;
-  } catch {
-    return true;
-  }
-}
+const ADMIN_ROLES = ['admin', 'superadmin'];
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(() => {
-    const salvo = localStorage.getItem('admin_token');
-    if (tokenExpirado(salvo)) {
-      localStorage.removeItem('admin_token');
-      localStorage.removeItem('admin_usuario');
+    const sessao = obterSessaoValida<AdminUsuario>('admin', ADMIN_ROLES);
+    if (!sessao) {
+      limparSessao('admin');
       return null;
     }
-    return salvo;
+    return sessao.token;
   });
-  const [usuario, setUsuario] = useState<any>(() => {
-    const salvoToken = localStorage.getItem('admin_token');
-    if (tokenExpirado(salvoToken)) return null;
-    const saved = localStorage.getItem('admin_usuario');
-    if (!saved) return null;
-    try {
-      return JSON.parse(saved);
-    } catch {
-      localStorage.removeItem('admin_token');
-      localStorage.removeItem('admin_usuario');
-      return null;
-    }
+
+  const [usuario, setUsuario] = useState<AdminUsuario | null>(() => {
+    const sessao = obterSessaoValida<AdminUsuario>('admin', ADMIN_ROLES);
+    return sessao ? sessao.usuario : null;
   });
+
+  const logout = useCallback(() => {
+    setToken(null);
+    setUsuario(null);
+    limparSessao('admin');
+    disconnectSocket();
+  }, []);
+
+  const login = useCallback((newToken: string, newUsuario: AdminUsuario) => {
+    setToken(newToken);
+    setUsuario(newUsuario);
+    salvarSessao('admin', newToken, newUsuario);
+  }, []);
 
   const isAdmin =
     Boolean(token) &&
     !tokenExpirado(token) &&
-    (usuario?.tipo === 'admin' || usuario?.tipo === 'superadmin');
+    Boolean(usuario?.tipo && ADMIN_ROLES.includes(usuario.tipo));
 
-  const login = (newToken: string, newUsuario: any) => {
-    setToken(newToken);
-    setUsuario(newUsuario);
-    localStorage.setItem('admin_token', newToken);
-    localStorage.setItem('admin_usuario', JSON.stringify(newUsuario));
-  };
+  // Validador contínuo de sessão (sessionStorage + expiração JWT)
+  useEffect(() => {
+    if (!token) return;
 
-  const logout = () => {
-    setToken(null);
-    setUsuario(null);
-    localStorage.removeItem('admin_token');
-    localStorage.removeItem('admin_usuario');
-  };
+    const verificarSessao = () => {
+      const sessao = obterSessaoValida<AdminUsuario>('admin', ADMIN_ROLES);
+      if (!sessao || sessao.token !== token) {
+        logout();
+      }
+    };
+
+    const intervalId = setInterval(verificarSessao, 15000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') verificarSessao();
+    };
+
+    window.addEventListener('focus', verificarSessao);
+    window.addEventListener('storage', verificarSessao);
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      clearInterval(intervalId);
+      window.removeEventListener('focus', verificarSessao);
+      window.removeEventListener('storage', verificarSessao);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [token, logout]);
 
   return (
     <AuthContext.Provider value={{ token, usuario, isAdmin, login, logout }}>

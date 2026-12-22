@@ -43,18 +43,21 @@ export const logoUpload = multer({
   },
 });
 
-/** wrapper do multer.single('logo') → erros de upload respondem 400 (não 500). */
-export function logoUploadSingle(req: Request, res: Response, next: NextFunction) {
-  // cast `as any`: existem duas cópias de @types/express-serve-static-core no
-  // monorepo (backend vs root) e os tipos de Request não são compatíveis.
-  logoUpload.single('logo')(req as any, res as any, (err: any) => {
-    if (err) {
-      logger.warn(`Upload de logo rejeitado em ${req.method} ${req.originalUrl} — ${err.message}`);
-      return res.status(400).json({ error: err.message || 'Erro no upload do arquivo' });
-    }
-    next();
-  });
+/** wrapper do multer.single(field) → erros de upload respondem 400 (não 500). */
+export function imagemUploadSingle(field: string) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    logoUpload.single(field)(req as any, res as any, (err: any) => {
+      if (err) {
+        logger.warn(`Upload de imagem rejeitado em ${req.method} ${req.originalUrl} — ${err.message}`);
+        return res.status(400).json({ error: err.message || 'Erro no upload do arquivo' });
+      }
+      next();
+    });
+  };
 }
+
+/** wrapper do multer.single('logo') → erros de upload respondem 400 (não 500). */
+export const logoUploadSingle = imagemUploadSingle('logo');
 
 /** Garante que o diretório existe e devolve o caminho completo da pasta. */
 export function ensureUploadDir(subdir: string): string {

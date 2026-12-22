@@ -35,8 +35,8 @@ const telefone = z
     message: 'Telemóvel inválido (ex.: +244 923 000 000)',
   });
 
-const estado = z.enum(['ativa', 'em_analise', 'inativa'], {
-  message: 'Estado inválido (ativa, em_analise ou inativa)',
+const estado = z.enum(['ativa', 'inativa'], {
+  message: 'Estado inválido (ativa ou inativa)',
 });
 
 const latitude = z.number().min(-90, 'Latitude inválida').max(90, 'Latitude inválida');
@@ -68,4 +68,10 @@ export const updateFarmaciaSchema = createFarmaciaSchema.extend({
 /** Params com :id numérico */
 export const idParamSchema = z.object({
   id: z.string().regex(/^\d+$/, { message: 'id inválido' }),
+});
+
+/** POST /api/admin/farmacias/:id/credenciais */
+export const verCredenciaisSchema = z.object({
+  senhaAdmin: z.string().min(1, 'Palavra-passe de verificação é obrigatória').max(128),
+  regenerarSenha: z.boolean().optional().default(false),
 });

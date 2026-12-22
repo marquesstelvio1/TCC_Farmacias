@@ -12,6 +12,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import type { DashboardStats } from '../../services/adminApi';
 import { adminApi } from '../../services/adminApi';
+import { DashboardSkeleton } from '../../components/Skeleton';
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
@@ -72,8 +73,8 @@ function VolumeChart({ dados }: { dados: { dia: string; qtd: number }[] }) {
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label="Volume de encomendas nos últimos 7 dias">
       <defs>
         <linearGradient id="gradEncomendas" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#16A34A" stopOpacity="0.25" />
-          <stop offset="100%" stopColor="#16A34A" stopOpacity="0.02" />
+          <stop offset="0%" stopColor="#0D9488" stopOpacity="0.25" />
+          <stop offset="100%" stopColor="#0D9488" stopOpacity="0.02" />
         </linearGradient>
       </defs>
 
@@ -93,12 +94,12 @@ function VolumeChart({ dados }: { dados: { dia: string; qtd: number }[] }) {
 
       {/* área + linha */}
       <path d={area} fill="url(#gradEncomendas)" />
-      <polyline points={pontos} fill="none" stroke="#16A34A" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+      <polyline points={pontos} fill="none" stroke="#0D9488" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
 
       {/* pontos + rótulos X */}
       {dados.map((d, i) => (
         <g key={d.dia}>
-          <circle cx={x(i)} cy={y(d.qtd)} r={i === dados.length - 1 ? 5 : 3.5} fill="#fff" stroke="#16A34A" strokeWidth="2.5" />
+          <circle cx={x(i)} cy={y(d.qtd)} r={i === dados.length - 1 ? 5 : 3.5} fill="#fff" stroke="#0D9488" strokeWidth="2.5" />
           <text x={x(i)} y={H - 10} textAnchor="middle" fontSize="11" fill="#6B7280">
             {formatarDia(d.dia)}
           </text>
@@ -140,17 +141,17 @@ export default function DashboardAdminPage() {
             stats.variacaoEncomendas === null
               ? 'sem comparação com ontem'
               : `${stats.variacaoEncomendas >= 0 ? '+' : ''}${stats.variacaoEncomendas}% vs. ontem`,
-          detailClass: (stats.variacaoEncomendas ?? 0) >= 0 ? 'text-emerald-600' : 'text-red-600',
+          detailClass: (stats.variacaoEncomendas ?? 0) >= 0 ? 'text-teal-700' : 'text-red-600',
           icon: ShoppingCart,
-          iconClass: 'bg-emerald-50 text-emerald-600',
+          iconClass: 'bg-teal-50 text-teal-600',
         },
         {
           label: 'Farmácias ativas',
           value: stats.farmaciasAtivas.toString(),
           detail: `+${stats.farmaciasNovaSemana} esta semana`,
-          detailClass: 'text-emerald-600',
+          detailClass: 'text-teal-700',
           icon: Building2,
-          iconClass: 'bg-emerald-50 text-emerald-600',
+          iconClass: 'bg-teal-50 text-teal-600',
         },
         {
           label: 'Estafetas disponíveis',
@@ -186,7 +187,7 @@ export default function DashboardAdminPage() {
           to: '/admin/usuarios',
         },
         {
-          label: 'Resumo do Assistente IA',
+          label: 'Resumo operacional',
           detail: 'Consulta e análise das operações',
           count: null,
           to: '/admin/acompanhamento',
@@ -201,7 +202,7 @@ export default function DashboardAdminPage() {
       {/* Cabeçalho */}
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
         <div>
-          <p className="text-xs font-semibold tracking-widest text-emerald-600 uppercase mb-1">
+          <p className="text-xs font-semibold tracking-widest text-teal-700 uppercase mb-1">
             Centro de operações
           </p>
           <h2 className="text-2xl md:text-3xl font-bold text-gray-900">Visão geral</h2>
@@ -228,15 +229,7 @@ export default function DashboardAdminPage() {
         <div className="bg-red-50 border border-red-200 text-red-700 p-3 rounded-md mb-6">{error}</div>
       )}
 
-      {loading && !stats && (
-        <div className="text-center py-12">
-          <svg className="w-8 h-8 text-emerald-500 animate-spin mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-            <path className="opacity-75" fill="currentColor" d="M6 6m0 0a4 4 0 0112 0 4 4 0 01-12 0z"></path>
-          </svg>
-          <p className="mt-2 text-gray-600">Carregando...</p>
-        </div>
-      )}
+      {loading && !stats && <DashboardSkeleton />}
 
       {!loading && stats && (
         <>
@@ -271,39 +264,39 @@ export default function DashboardAdminPage() {
               </div>
               <VolumeChart dados={stats.volume7dias} />
               <div className="flex items-center gap-2 text-xs text-gray-500 mt-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
+                <span className="w-2 h-2 rounded-full bg-teal-600 inline-block" />
                 Encomendas recebidas
               </div>
             </div>
 
             {/* Requer atenção (card escuro) */}
-            <div className="bg-[#0F2E23] p-5 rounded-xl text-white">
+            <div className="bg-[#0B2D39] p-5 rounded-xl text-white">
               <div className="flex items-center justify-between mb-1">
                 <h3 className="font-semibold flex items-center gap-2">
                   <AlertTriangle size={16} className="text-amber-400" />
                   Requer atenção
                 </h3>
-                <span className="text-xs bg-[#1E4D3B] text-[#4ADE80] rounded-full px-2.5 py-1">
+                <span className="text-xs bg-[#154A5C] text-teal-300 rounded-full px-2.5 py-1">
                   {totalPendencias} prioritári{totalPendencias === 1 ? 'a' : 'as'}
                 </span>
               </div>
-              <p className="text-xs text-[#9DBFB2] mb-4">Pendências a rever pela equipa de operações.</p>
+              <p className="text-xs text-cyan-100/75 mb-4">Pendências a rever pela equipa de operações.</p>
 
               <div className="space-y-2">
                 {pendencias.map((item) => (
                   <Link
                     key={item.label}
                     to={item.to}
-                    className="flex items-center gap-3 bg-[#163A2D] hover:bg-[#1E4D3B] rounded-lg p-3 transition-colors"
+                    className="flex items-center gap-3 bg-[#103B4A] hover:bg-[#154A5C] rounded-lg p-3 transition-colors"
                   >
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium truncate">{item.label}</p>
-                      <p className="text-xs text-[#9DBFB2] truncate">{item.detail}</p>
+                      <p className="text-xs text-cyan-100/75 truncate">{item.detail}</p>
                     </div>
                     {item.count !== null && (
                       <span className="text-lg font-bold text-white">{item.count}</span>
                     )}
-                    <ChevronRight size={16} className="text-[#9DBFB2] shrink-0" />
+                    <ChevronRight size={16} className="text-cyan-100/75 shrink-0" />
                   </Link>
                 ))}
               </div>

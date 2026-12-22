@@ -47,18 +47,18 @@ export default function LoginAdminPage() {
   };
 
   const inputClass =
-    'w-full px-4 py-3 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors';
+    'w-full px-4 py-3 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600 transition-colors';
 
   return (
-    <div className="min-h-screen bg-[#F4F6F5] flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-[#F3F7F8] flex flex-col lg:flex-row">
       {/* ===== Painel lateral (marca) ===== */}
-      <div className="hidden lg:flex lg:w-[45%] bg-[#0F2E23] relative flex-col p-12 overflow-hidden">
+      <div className="hidden lg:flex lg:w-[45%] bg-[#0B2D39] relative flex-col p-12 overflow-hidden">
         {/* decoração */}
-        <div className="absolute -top-32 -right-32 w-96 h-96 rounded-full bg-[#16A34A] opacity-10 blur-2xl pointer-events-none" />
-        <div className="absolute -bottom-40 -left-24 w-96 h-96 rounded-full bg-[#4ADE80] opacity-10 blur-2xl pointer-events-none" />
+        <div className="absolute -top-32 -right-32 w-96 h-96 rounded-full bg-teal-500 opacity-15 blur-2xl pointer-events-none" />
+        <div className="absolute -bottom-40 -left-24 w-96 h-96 rounded-full bg-cyan-400 opacity-15 blur-2xl pointer-events-none" />
 
         <div className="relative flex flex-col h-full">
-          <img src="/cuida-logo-white.png?v=1" alt="cuida+" className="h-8 w-auto self-start mb-12" />
+          <img src="/cuida-logo-white.png?v=1" alt="cuida+" className="h-8 w-auto self-start object-contain mb-12" />
 
           <div className="flex-1">
             <h1 className="text-3xl xl:text-4xl font-bold text-white leading-tight">
@@ -66,16 +66,15 @@ export default function LoginAdminPage() {
               <br />
               num só painel.
             </h1>
-            <p className="text-[#9DBFB2] mt-4 max-w-md">
-              Encomendas, farmácias, utilizadores e análise de operações com apoio de
-              inteligência artificial.
+            <p className="text-cyan-100/80 mt-4 max-w-md">
+              Encomendas, farmácias, utilizadores e controlo operacional numa única plataforma.
             </p>
 
             <div className="mt-8 space-y-3">
-              {['Visão geral da rede em tempo real', 'Relatórios e chat com IA', 'Gestão de farmácias e utilizadores'].map(
+              {['Visão geral da rede em tempo real', 'Relatórios e análise operacional', 'Gestão de farmácias e utilizadores'].map(
                 (item) => (
-                  <p key={item} className="flex items-center gap-2.5 text-sm text-[#C7DCD5]">
-                    <ShieldCheck size={16} className="text-[#4ADE80] shrink-0" />
+                  <p key={item} className="flex items-center gap-2.5 text-sm text-cyan-50/90">
+                    <ShieldCheck size={16} className="text-teal-300 shrink-0" />
                     {item}
                   </p>
                 )
@@ -83,16 +82,16 @@ export default function LoginAdminPage() {
             </div>
           </div>
 
-          <p className="text-xs text-[#8FB3A8] mt-12">© 2026 cuida+ · acesso restrito a administradores</p>
+          <p className="text-xs text-cyan-200/60 mt-12">© 2026 cuida+ · acesso restrito a administradores</p>
         </div>
       </div>
 
       {/* ===== Formulário ===== */}
       <div className="flex-1 min-w-0 flex items-center justify-center px-5 py-8 lg:py-12">
         <div className="w-full max-w-md">
-          <img src="/cuida-logo.png?v=1" alt="cuida+" className="h-9 w-auto lg:hidden mb-6" />
+          <img src="/cuida-logo.png?v=1" alt="cuida+" className="h-9 w-auto object-contain lg:hidden mb-6" />
 
-          <p className="text-xs font-semibold tracking-widest text-emerald-600 uppercase mb-1">
+          <p className="text-xs font-semibold tracking-widest text-teal-700 uppercase mb-1">
             Área administrativa
           </p>
           <h2 className="text-2xl font-bold text-gray-900">Entrar no painel</h2>
@@ -158,7 +157,7 @@ export default function LoginAdminPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-lg font-semibold text-sm transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+              className="w-full bg-teal-600 hover:bg-teal-700 text-white py-3 rounded-lg font-semibold text-sm transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
             >
               {loading && <Loader2 size={16} className="animate-spin" />}
               {loading ? 'A entrar...' : 'Entrar'}

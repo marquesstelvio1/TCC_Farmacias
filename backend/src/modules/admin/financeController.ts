@@ -7,7 +7,7 @@ import { logger } from '../../utils/logger';
 import { ensureUploadDir } from '../../middleware/upload';
 import {
   marcaSchema, marcasQuerySchema, transacaoSchema, transacoesQuerySchema,
-  estafetaLiquidacaoSchema, confirmarSchema,
+  estafetaLiquidacaoSchema, confirmarSchema, faturamentoFarmaciasQuerySchema,
 } from './financeSchemas';
 
 /**
@@ -42,23 +42,29 @@ export async function getMarcas(req: Request, res: Response) {
     const data = parseInput(marcasQuerySchema, req.query, res, 'query');
     if (!data) return;
     const { ativo, busca } = data;
-    let query = 'SELECT * FROM marcas';
+    let query = `
+      SELECT m.*,
+             COUNT(p.id)::int AS produtos_count,
+             COUNT(DISTINCT p.farmacia_id)::int AS farmacias_count
+      FROM marcas m
+      LEFT JOIN produtos p ON LOWER(TRIM(p.marca)) = LOWER(TRIM(m.nome))
+    `;
     const params: any[] = [];
     const conditions: string[] = [];
 
     if (ativo !== 'all') {
       params.push(ativo === 'true');
-      conditions.push(`ativo = $${params.length}`);
+      conditions.push(`m.ativo = $${params.length}`);
     }
     if (busca) {
       params.push(`%${busca}%`);
-      conditions.push(`nome ILIKE $${params.length}`);
+      conditions.push(`m.nome ILIKE $${params.length}`);
     }
 
     if (conditions.length > 0) {
       query += ' WHERE ' + conditions.join(' AND ');
     }
-    query += ' ORDER BY nome';
+    query += ' GROUP BY m.id ORDER BY m.nome';
 
     const result = await pool.query(query, params);
     logger.debug('Marcas listadas', { count: result.rowCount });
@@ -89,24 +95,44 @@ export async function criarMarca(req: Request, res: Response) {
 }
 
 export async function atualizarMarca(req: Request, res: Response) {
+  const client = await pool.connect();
   try {
     const data = parseInput(marcaSchema, req.body, res, 'body');
     if (!data) return;
-    const result = await pool.query(
-      'UPDATE marcas SET nome = $1, logo_url = $2, ativo = $3, atualizado_em = NOW() WHERE id = $4 RETURNING *',
-      [data.nome, data.logo_url || null, data.ativo, req.params.id]
-    );
-    if (result.rowCount === 0) {
+
+    await client.query('BEGIN');
+    const atual = await client.query('SELECT nome FROM marcas WHERE id = $1', [req.params.id]);
+    if (atual.rowCount === 0) {
+      await client.query('ROLLBACK');
       return res.status(404).json({ error: 'Marca não encontrada' });
     }
-    logger.info('Marca atualizada', { id: req.params.id, nome: data.nome });
+    const nomeAnterior = atual.rows[0].nome;
+    const nomeNovo = data.nome.trim();
+
+    const result = await client.query(
+      'UPDATE marcas SET nome = $1, logo_url = $2, ativo = $3, atualizado_em = NOW() WHERE id = $4 RETURNING *',
+      [nomeNovo, data.logo_url || null, data.ativo, req.params.id]
+    );
+
+    if (nomeAnterior.toLowerCase() !== nomeNovo.toLowerCase() || nomeAnterior !== nomeNovo) {
+      await client.query(
+        'UPDATE produtos SET marca = $1, atualizado_em = NOW() WHERE LOWER(TRIM(marca)) = LOWER(TRIM($2))',
+        [nomeNovo, nomeAnterior]
+      );
+    }
+
+    await client.query('COMMIT');
+    logger.info('Marca atualizada', { id: req.params.id, nome: nomeNovo });
     res.json(result.rows[0]);
   } catch (error: any) {
+    await client.query('ROLLBACK').catch(() => {});
     logger.error('Erro ao atualizar marca', error);
     if (error.code === '23505') {
       return res.status(400).json({ error: 'Nome já existe' });
     }
     res.status(500).json({ error: 'Erro ao atualizar marca' });
+  } finally {
+    client.release();
   }
 }
 
@@ -334,5 +360,93 @@ export async function confirmarGanhos(req: Request, res: Response) {
   } catch (error: any) {
     logger.error('Erro ao confirmar ganhos do estafeta', error);
     res.status(500).json({ error: 'Erro ao confirmar ganhos' });
+  }
+}
+
+const TAXA_PLATAFORMA = 0.10;
+
+/** GET /admin/financas/faturamento-farmacias?mes=YYYY-MM */
+export async function getFaturamentoFarmacias(req: Request, res: Response) {
+  try {
+    const data = parseInput(faturamentoFarmaciasQuerySchema, req.query, res, 'query');
+    if (!data) return;
+
+    const now = new Date();
+    const defaultMes = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const mes = data.mes || defaultMes;
+
+    const result = await pool.query(
+      `WITH periodo AS (
+         SELECT
+           date_trunc('month', to_date($1 || '-01', 'YYYY-MM-DD')) AS inicio,
+           date_trunc('month', to_date($1 || '-01', 'YYYY-MM-DD')) + INTERVAL '1 month' AS fim
+       ),
+       enc AS (
+         SELECT
+           e.farmacia_id,
+           COALESCE(SUM(CASE WHEN e.status <> 'cancelada' THEN e.total ELSE 0 END), 0)::numeric AS faturamento,
+           COALESCE(SUM(CASE WHEN e.status IN ('entregue', 'concluida') THEN e.total ELSE 0 END), 0)::numeric AS concluido,
+           COUNT(e.id) FILTER (WHERE e.status IN ('entregue', 'concluida'))::int AS pedidos_entregues,
+           COUNT(e.id)::int AS pedidos_total
+         FROM encomendas e, periodo p
+         WHERE e.criado_em >= p.inicio AND e.criado_em < p.fim
+         GROUP BY e.farmacia_id
+       ),
+       liq AS (
+         SELECT
+           t.farmacia_id,
+           COALESCE(SUM(t.valor), 0)::numeric AS liquidado
+         FROM transacoes t, periodo p
+         WHERE t.tipo = 'despesa'
+           AND t.status = 'concluido'
+           AND t.farmacia_id IS NOT NULL
+           AND t.data >= p.inicio::date
+           AND t.data < p.fim::date
+         GROUP BY t.farmacia_id
+       )
+       SELECT
+         f.id,
+         f.nome,
+         f.estado,
+         f.ativa,
+         COALESCE(enc.faturamento, 0)::float AS faturamento,
+         COALESCE(enc.concluido, 0)::float AS concluido,
+         COALESCE(enc.pedidos_entregues, 0)::int AS pedidos_entregues,
+         COALESCE(enc.pedidos_total, 0)::int AS pedidos_total,
+         ROUND(COALESCE(enc.concluido, 0) * $2, 2)::float AS lucro,
+         GREATEST(
+           ROUND(COALESCE(enc.concluido, 0) * (1 - $2), 2) - COALESCE(liq.liquidado, 0),
+           0
+         )::float AS valor_a_liquidar
+       FROM farmacias f
+       LEFT JOIN enc ON enc.farmacia_id = f.id
+       LEFT JOIN liq ON liq.farmacia_id = f.id
+       ORDER BY faturamento DESC, f.nome ASC`,
+      [mes, TAXA_PLATAFORMA]
+    );
+
+    const farmacias = result.rows;
+    const totais = farmacias.reduce(
+      (acc, f) => {
+        acc.faturamento_periodo += Number(f.faturamento || 0);
+        acc.lucro_plataforma += Number(f.lucro || 0);
+        acc.total_a_liquidar += Number(f.valor_a_liquidar || 0);
+        return acc;
+      },
+      { faturamento_periodo: 0, lucro_plataforma: 0, total_a_liquidar: 0 }
+    );
+
+    logger.debug('Faturamento mensal por farmácia calculado', { mes, count: farmacias.length });
+    res.json({
+      mes,
+      taxa_comissao: TAXA_PLATAFORMA * 100,
+      faturamento_periodo: Number(totais.faturamento_periodo.toFixed(2)),
+      lucro_plataforma: Number(totais.lucro_plataforma.toFixed(2)),
+      total_a_liquidar: Number(totais.total_a_liquidar.toFixed(2)),
+      farmacias,
+    });
+  } catch (error: any) {
+    logger.error('Erro ao calcular faturamento mensal por farmácia', error);
+    res.status(500).json({ error: 'Erro ao calcular faturamento por farmácia' });
   }
 }

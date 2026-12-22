@@ -2,14 +2,14 @@ import { Router } from 'express';
 import { pool } from '../../db';
 import { adminAuth, AuthenticatedRequest } from '../../middleware/adminAuth';
 import { validate } from '../../middleware/validate';
-import { createFarmaciaSchema, updateFarmaciaSchema, idParamSchema } from './farmaciasSchemas';
+import { createFarmaciaSchema, updateFarmaciaSchema, idParamSchema, verCredenciaisSchema } from './farmaciasSchemas';
 import { acompanhamentoRoutes } from './acompanhamento';
 import {
   getMarcas, criarMarca, atualizarMarca, excluirMarca, uploadLogo,
   getTransacoes, criarTransacao, getMetricasFinanceiras, getResumoEstafetas,
-  liquidarEstafeta, confirmarGanhos,
+  liquidarEstafeta, confirmarGanhos, getFaturamentoFarmacias,
 } from './financeController';
-import { marcaSchema, marcasQuerySchema, transacaoSchema, transacoesQuerySchema, estafetaLiquidacaoSchema, confirmarSchema } from './financeSchemas';
+import { marcaSchema, marcasQuerySchema, transacaoSchema, transacoesQuerySchema, estafetaLiquidacaoSchema, confirmarSchema, faturamentoFarmaciasQuerySchema } from './financeSchemas';
 import { logoUploadSingle } from '../../middleware/upload';
 import bcrypt from 'bcrypt';
 import crypto from 'crypto';
@@ -46,11 +46,11 @@ const updateEstafetaSchema = z.object({
 // Acompanhamento com IA (métricas, relatório e chat) — definido em ./acompanhamento
 router.use('/', acompanhamentoRoutes);
 
-// Listar usuários (apenas admin/superadmin)
+// Listar usuários (apenas clientes)
 router.get('/usuarios', adminAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const result = await pool.query(
-      'SELECT id, nome, email, tipo, telefone, ativo, criado_em FROM usuarios ORDER BY criado_em DESC'
+      "SELECT id, nome, email, tipo, telefone, ativo, criado_em FROM usuarios WHERE tipo = 'cliente' ORDER BY criado_em DESC"
     );
     res.json(result.rows);
   } catch (error: any) {
@@ -166,7 +166,7 @@ router.post('/farmacias', adminAuth, validate(createFarmaciaSchema), async (req:
       nome, cnpj, cidade, bairro, rua, numero, cep,
       telefone, email, responsavel, estado, latitude, longitude,
     } = req.body;
-    const estadoFinal = estado || 'em_analise';
+    const estadoFinal = estado || 'ativa';
     const ativaFinal = estadoFinal === 'ativa';
     const loginEmail = (email && email.trim() ? email.trim() : `far.${cnpj}@cuida.app`).toLowerCase();
 
@@ -253,8 +253,18 @@ router.put('/farmacias/:id', adminAuth, validate(idParamSchema, 'params'), valid
       return res.status(404).json({ error: 'Farmácia não encontrada' });
     }
 
+    const fAtualizada = result.rows[0];
+    const loginEmail = (fAtualizada.email && fAtualizada.email.trim()
+      ? fAtualizada.email.trim()
+      : `far.${fAtualizada.cnpj}@cuida.app`
+    ).toLowerCase();
+    await pool.query(
+      "UPDATE usuarios SET ativo = $1 WHERE LOWER(email) = $2 AND tipo = 'farmacia'",
+      [estadoFinal === 'ativa', loginEmail]
+    );
+
     logger.info(`Farmácia atualizada id=${id} estado=${estadoFinal} por usuário=${req.user?.id}`);
-    res.json(result.rows[0]);
+    res.json(fAtualizada);
   } catch (error: any) {
     if (error.code === '23505') {
       logger.warn(`NIF duplicado no PUT /admin/farmacias id=${req.params.id} (usuário=${req.user?.id})`);
@@ -262,6 +272,100 @@ router.put('/farmacias/:id', adminAuth, validate(idParamSchema, 'params'), valid
     }
     logger.error(`Erro ao atualizar farmácia id=${req.params.id}`, error);
     res.status(500).json({ error: 'Erro ao atualizar farmácia' });
+  }
+});
+
+function verificarSenhaEnv(fornecida: string, esperada: string): boolean {
+  const hashA = crypto.createHash('sha256').update(fornecida).digest();
+  const hashB = crypto.createHash('sha256').update(esperada).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
+// Ver/regenerar credenciais de uma farmácia — exige reautenticação do admin/superadmin
+router.post('/farmacias/:id/credenciais', adminAuth, validate(idParamSchema, 'params'), validate(verCredenciaisSchema), async (req: AuthenticatedRequest, res) => {
+  try {
+    const { id } = req.params;
+    const { senhaAdmin, regenerarSenha } = req.body;
+    const adminId = req.user?.id;
+
+    let senhaValida = false;
+    if (adminId === SUPERADMIN_ID) {
+      const superadminPassword = process.env.SUPERADMIN_PASSWORD;
+      if (superadminPassword) {
+        senhaValida = verificarSenhaEnv(senhaAdmin, superadminPassword);
+      }
+    } else if (typeof adminId === 'number') {
+      const adminRow = await pool.query('SELECT senha FROM usuarios WHERE id = $1 AND ativo = true', [adminId]);
+      if (adminRow.rows.length > 0 && adminRow.rows[0].senha) {
+        senhaValida = await bcrypt.compare(senhaAdmin, adminRow.rows[0].senha);
+      }
+    }
+
+    if (!senhaValida) {
+      logger.warn(`Verificação de senha falhou ao aceder credenciais da farmácia id=${id} por usuário=${adminId}`);
+      return res.status(401).json({ error: 'Palavra-passe de verificação incorreta' });
+    }
+
+    const farResult = await pool.query(
+      'SELECT id, nome, cnpj, email, telefone, ativa FROM farmacias WHERE id = $1',
+      [id]
+    );
+    if (farResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Farmácia não encontrada' });
+    }
+
+    const farmacia = farResult.rows[0];
+    const loginEmail = (farmacia.email && farmacia.email.trim()
+      ? farmacia.email.trim()
+      : `far.${farmacia.cnpj}@cuida.app`
+    ).toLowerCase();
+
+    let usuarioResult = await pool.query(
+      "SELECT id, email, ativo FROM usuarios WHERE LOWER(email) = $1 AND tipo = 'farmacia'",
+      [loginEmail]
+    );
+
+    let senhaTemporaria: string | undefined;
+
+    if (regenerarSenha || usuarioResult.rows.length === 0) {
+      senhaTemporaria = `Cuida-${crypto.randomBytes(4).toString('hex')}`;
+      const senhaHash = await bcrypt.hash(senhaTemporaria, 12);
+
+      if (usuarioResult.rows.length === 0) {
+        usuarioResult = await pool.query(
+          `INSERT INTO usuarios (nome, email, senha, tipo, telefone, ativo)
+           VALUES ($1, $2, $3, 'farmacia', $4, $5)
+           RETURNING id, email, ativo`,
+          [farmacia.nome, loginEmail, senhaHash, farmacia.telefone ?? null, farmacia.ativa]
+        );
+      } else {
+        await pool.query('UPDATE usuarios SET senha = $1, ativo = $2 WHERE id = $3', [
+          senhaHash,
+          farmacia.ativa,
+          usuarioResult.rows[0].id,
+        ]);
+      }
+    } else if (usuarioResult.rows[0].ativo !== farmacia.ativa) {
+      await pool.query('UPDATE usuarios SET ativo = $1 WHERE id = $2', [
+        farmacia.ativa,
+        usuarioResult.rows[0].id,
+      ]);
+      usuarioResult.rows[0].ativo = farmacia.ativa;
+    }
+
+    logger.info(
+      `Credenciais da farmácia id=${id} consultadas${senhaTemporaria ? ' (nova senha gerada)' : ''} por usuário=${adminId}`
+    );
+
+    res.json({
+      nomeFarmacia: farmacia.nome,
+      email: usuarioResult.rows[0]?.email || loginEmail,
+      contaAtiva: usuarioResult.rows[0]?.ativo ?? farmacia.ativa,
+      ...(senhaTemporaria ? { senhaTemporaria } : {}),
+    });
+  } catch (error: any) {
+    logger.error(`Erro ao consultar credenciais da farmácia id=${req.params.id}`, error);
+    res.status(500).json({ error: 'Erro ao consultar credenciais' });
   }
 });
 
@@ -329,7 +433,7 @@ router.get('/dashboard', adminAuth, async (req: AuthenticatedRequest, res) => {
          FROM encomendas e LEFT JOIN farmacias f ON f.id = e.farmacia_id
          ORDER BY e.criado_em DESC LIMIT 6`
       ),
-      pool.query("SELECT count(*) as total FROM farmacias WHERE estado = 'em_analise'"),
+      pool.query("SELECT count(*) as total FROM farmacias WHERE estado = 'inativa'"),
       pool.query("SELECT count(*) as total FROM usuarios WHERE tipo = 'estafeta' AND ativo = false"),
     ]);
 
@@ -422,6 +526,7 @@ router.get('/transacoes', adminAuth, validate(transacoesQuerySchema, 'query'), g
 router.post('/transacoes', adminAuth, validate(transacaoSchema), criarTransacao);
 router.get('/financas/metricas', adminAuth, getMetricasFinanceiras);
 router.get('/financas/resumo-estafetas', adminAuth, getResumoEstafetas);
+router.get('/financas/faturamento-farmacias', adminAuth, validate(faturamentoFarmaciasQuerySchema, 'query'), getFaturamentoFarmacias);
 
 // Ganhos dos estafetas: liquidar (pagar) e confirmar
 router.post('/estafetas/:id/liquidar', adminAuth, validate(idParamSchema, 'params'), validate(estafetaLiquidacaoSchema), liquidarEstafeta);

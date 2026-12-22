@@ -1,11 +1,13 @@
 import React from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Sparkles, Building2, Package, DollarSign, Tag, Users, LogOut } from 'lucide-react';
+import { LayoutDashboard, MessageSquare, Building2, Package, DollarSign, Tag, Users, LogOut } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useSocketMonitor } from '../../hooks/useSocketMonitor';
+import { SocketStatusBadge, SocketToast } from '../../components/SocketStatusToast';
 
 const links = [
   { to: '/admin/dashboard', label: 'Visão geral', icon: LayoutDashboard },
-  { to: '/admin/acompanhamento', label: 'Ayla · IA', icon: Sparkles },
+  { to: '/admin/acompanhamento', label: 'Ayla · Operações', icon: MessageSquare },
   { to: '/admin/farmacias', label: 'Farmácias', icon: Building2 },
   { to: '/admin/estafetas', label: 'Estafetas', icon: Package },
   { to: '/admin/financas', label: 'Finanças', icon: DollarSign },
@@ -18,7 +20,7 @@ function breadcrumb(pathname: string): string {
 }
 
 export default function AdminLayout() {
-  const { usuario, logout } = useAuth();
+  const { token, usuario, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -27,28 +29,35 @@ export default function AdminLayout() {
     navigate('/admin/login', { replace: true });
   };
 
+  const {
+    status: socketStatus,
+    mensagem: socketMensagem,
+    toastVisivel,
+    fecharToast,
+  } = useSocketMonitor(token, { onAuthError: handleLogout });
+
   const navItemClass = (isActive: boolean) =>
     `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
       isActive
-        ? 'bg-[#1E4D3B] text-white'
-        : 'text-[#9DBFB2] hover:bg-[#163A2D] hover:text-white'
+        ? 'bg-[#154A5C] text-white'
+        : 'text-cyan-100/75 hover:bg-[#103B4A] hover:text-white'
     }`;
 
   return (
-    <div className="min-h-screen bg-[#F4F6F5] font-sans">
+    <div className="min-h-screen bg-[#F3F7F8] font-sans">
       {/* ===== Sidebar (desktop) ===== */}
-      <aside className="hidden md:flex fixed inset-y-0 left-0 w-60 bg-[#0F2E23] flex-col z-20">
+      <aside className="hidden md:flex fixed inset-y-0 left-0 w-60 bg-[#0B2D39] flex-col z-20">
         {/* Logo */}
-        <div className="px-5 py-5 border-b border-[#1B4436]">
-          <img src="/cuida-logo-white.png?v=1" alt="cuida+" className="h-7 w-auto" />
+        <div className="px-5 py-5 border-b border-[#144354]">
+          <img src="/cuida-logo-white.png?v=1" alt="cuida+" className="h-7 w-auto object-contain" />
         </div>
 
         {/* Seção */}
         <div className="px-5 pt-6 pb-2">
-          <p className="text-[10px] font-semibold tracking-widest text-[#6F9187] uppercase">
+          <p className="text-[10px] font-semibold tracking-widest text-cyan-200/60 uppercase">
             Área administrativa
           </p>
-          <p className="text-xs text-[#9DBFB2] mt-0.5">Painel central</p>
+          <p className="text-xs text-cyan-100/80 mt-0.5">Painel central</p>
         </div>
 
         {/* Navegação */}
@@ -59,7 +68,7 @@ export default function AdminLayout() {
                 <>
                   <Icon size={17} className="shrink-0" />
                   <span className="flex-1">{label}</span>
-                  {isActive && <span className="w-1.5 h-1.5 rounded-full bg-[#4ADE80]" />}
+                  {isActive && <span className="w-1.5 h-1.5 rounded-full bg-teal-300" />}
                 </>
               )}
             </NavLink>
@@ -67,11 +76,11 @@ export default function AdminLayout() {
         </nav>
 
         {/* Utilizador + logout */}
-        <div className="px-4 py-4 border-t border-[#1B4436]">
-          <p className="text-xs text-[#6F9187] truncate">{usuario?.nome || 'Equipa Cuida+'}</p>
+        <div className="px-4 py-4 border-t border-[#144354]">
+          <p className="text-xs text-cyan-200/60 truncate">{usuario?.nome || 'Equipa Cuida+'}</p>
           <button
             onClick={handleLogout}
-            className="mt-2 flex items-center gap-2 text-sm text-[#9DBFB2] hover:text-white transition-colors"
+            className="mt-2 flex items-center gap-2 text-sm text-cyan-100/80 hover:text-white transition-colors"
           >
             <LogOut size={15} />
             Terminar sessão
@@ -95,6 +104,9 @@ export default function AdminLayout() {
             </div>
 
             <div className="flex items-center gap-3">
+              <div className="hidden sm:block">
+                <SocketStatusBadge status={socketStatus} mensagem={socketMensagem} />
+              </div>
               <span className="hidden sm:flex items-center gap-2 border border-gray-200 rounded-full pl-1.5 pr-3 py-1 text-sm text-gray-700">
                 <img
                   src="/cuida-simbolo.jpg?v=1"
@@ -121,7 +133,7 @@ export default function AdminLayout() {
                 to={to}
                 className={({ isActive }) =>
                   `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
-                    isActive ? 'bg-[#0F2E23] text-white' : 'text-gray-600 bg-gray-100'
+                    isActive ? 'bg-[#0B2D39] text-white' : 'text-gray-600 bg-gray-100'
                   }`
                 }
               >
@@ -137,6 +149,13 @@ export default function AdminLayout() {
           <Outlet />
         </main>
       </div>
+
+      <SocketToast
+        status={socketStatus}
+        mensagem={socketMensagem}
+        visivel={toastVisivel}
+        onClose={fecharToast}
+      />
     </div>
   );
 }

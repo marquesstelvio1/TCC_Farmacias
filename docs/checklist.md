@@ -27,6 +27,180 @@
 
 ## Planeado
 
+### SKU automático + Gestão e reutilização de marcas entre farmácias
+- **Início:** 2026-12-21 11:14
+- **Conclusão:** 2026-12-21 11:18
+- **Estado:** concluído
+- **Ficheiros:** supabase/migrations/20261221_002_marcas_reutilizacao_sku.sql, backend/src/modules/farmacias/routes.ts, backend/src/modules/admin/financeController.ts, frontend/src/services/{farmaciaApi,adminApi}.ts, frontend/src/pages/farmacia/ProdutosTab.tsx, frontend/src/pages/admin/MarcasAdminPage.tsx
+- [x] Migration `20261221_002_marcas_reutilizacao_sku.sql` aplicada (backfill de `produtos.marca`, índice único `LOWER(TRIM(nome))`, policy de leitura)
+- [x] Backend: geração automática de SKU (`CM-{farmaciaId}-{hex}`) + `GET /farmacias/marcas` + sincronização/reutilização canónica de marcas em criar/editar/importar e no Admin
+- [x] Frontend: campo SKU com geração automática, seletor/sugestões de marcas reutilizáveis em `ProdutosTab.tsx`, contagem de farmácias/produtos em `MarcasAdminPage.tsx`
+- [x] Verificação (`backend npm run build` + `frontend tsc --noEmit` + `vite build` OK)
+
+### Upload de imagens de produtos no bucket Supabase "produtos"
+- **Início:** 2026-12-21 11:06
+- **Conclusão:** 2026-12-21 11:08
+- **Estado:** concluído
+- **Ficheiros:** supabase/migrations/20261221_001_storage_produtos_bucket.sql, frontend/src/services/farmaciaApi.ts, frontend/src/pages/farmacia/ProdutosTab.tsx
+- [x] Migration `20261221_001_storage_produtos_bucket.sql` aplicada (bucket `produtos` público, limite 5MB, MIME types de imagem e policies em `storage.objects`)
+- [x] `uploadImagemProduto` em `farmaciaApi.ts` via `supabase.storage.from('produtos')` e ligado em `ProdutosTab.tsx`
+- [x] Verificação (`frontend tsc --noEmit` + `vite build` OK)
+
+### Aba Catálogo/Produtos da Farmácia + Exportação PDF para Ayla
+- **Início:** 2026-12-19 22:16
+- **Conclusão:** 2026-12-21 10:54
+- **Estado:** concluído
+- **Ficheiros:** supabase/migrations/20261219_003_produtos_catalogo.sql, backend/src/modules/farmacias/routes.ts, backend/src/types/pdfkit.d.ts, frontend/src/services/farmaciaApi.ts, frontend/src/pages/farmacia/{ProdutosTab.tsx,index.tsx}
+- [x] Criar e aplicar migration `20261219_003_produtos_catalogo.sql` (colunas `sku`, `marca`, `categoria`, `unidade`, `imagem_url`, `atualizado_em` em `produtos` + `ENABLE ROW LEVEL SECURITY` + policies)
+- [x] Backend: CRUD `/farmacias/produtos` (listar, criar, atualizar, ajustar stock, excluir, importar lote) + `GET /farmacias/produtos/exportar-pdf` (`pdfkit`, estruturado para leitura pela Ayla)
+- [x] Frontend: `ProdutosTab.tsx` (vista grelha/lista, filtros, modal adicionar/editar, ajuste rápido de stock, template CSV, importação CSV, botão Exportar PDF Ayla) e contagem real de produtos no Dashboard
+- [x] Verificação (`backend npm run build` + `frontend tsc --noEmit` + `vite build` OK)
+
+### Persistência do Perfil da Farmácia (Migration + RLS + Backend API + Frontend)
+- **Início:** 2026-12-19 22:09
+- **Conclusão:** 2026-12-19 22:10
+- **Estado:** concluído
+- **Ficheiros:** supabase/migrations/20261219_002_farmacias_perfil.sql, backend/src/modules/farmacias/routes.ts, backend/src/middleware/upload.ts, frontend/src/services/farmaciaApi.ts, frontend/src/pages/farmacia/PerfilTab.tsx
+- [x] Criar migration `20261219_002_farmacias_perfil.sql` com colunas de perfil em `farmacias` + `ENABLE ROW LEVEL SECURITY` e policies
+- [x] Aplicar migration na base de dados (`MIGRATION OK`)
+- [x] Backend: `GET /farmacias/perfil`, `PUT /farmacias/perfil` (Zod + ownership via `req.user.email`), `POST /farmacias/perfil/upload` (multer)
+- [x] Frontend: conectar `PerfilTab.tsx` via `farmaciaApi.ts` para carregar e guardar obrigatoriamente na BD
+- [x] Verificação (`backend npm run build` + `frontend tsc --noEmit` + `vite build` OK)
+
+### Adicionar abas Faturamento e Perfil ao Portal da Farmácia
+- **Início:** 2026-12-19 22:05
+- **Conclusão:** 2026-12-19 22:06
+- **Estado:** concluído
+- **Ficheiros:** frontend/src/pages/farmacia/index.tsx, frontend/src/pages/farmacia/{FaturamentoTab,PerfilTab}.tsx
+- [x] Adicionar itens `Faturamento` e `Perfil` na sidebar de `frontend/src/pages/farmacia/index.tsx`
+- [x] Implementar `FaturamentoTab` (filtro de período, 4 KPIs e tabela de pedidos)
+- [x] Implementar `PerfilTab` (Fotos, Serviços, Métodos de pagamento, Contactos, Horário de funcionamento, Guardar perfil)
+- [x] Verificação (`frontend tsc --noEmit` + `vite build` OK)
+
+### Notificações Socket.IO (operacional/falhas/erros) + Validador de sessão (`sessionStorage`) com logout automático (Farmácia e Admin)
+- **Início:** 2026-12-19 21:26
+- **Conclusão:** 2026-12-19 21:27
+- **Estado:** concluído
+- **Ficheiros:** frontend/src/utils/session.ts, frontend/src/hooks/useSocketMonitor.ts, frontend/src/components/SocketStatusToast.tsx, frontend/src/services/{socket,farmaciaApi}.ts, frontend/src/context/AuthContext.tsx, frontend/src/pages/farmacia/{LoginFarmaciaPage,index}.tsx, frontend/src/pages/admin/AdminLayout.tsx
+- [x] Criar utilitário de sessão (`sessionStorage` + verificação JWT/role + logout automático) e aplicar em Farmácia e Admin
+- [x] Criar monitor/notificação Socket.IO (operacional, falhas de reconexão, erros) com toast + indicador de estado
+- [x] Integrar no Portal da Farmácia (Pedidos/Dashboard) e no `AdminLayout`
+- [x] Verificação (`frontend tsc --noEmit` + `vite build` OK)
+
+### Redesenhar Portal da Farmácia (Dashboard + Sidebar sem duplicações nem cards de retalho)
+- **Início:** 2026-12-19 21:17
+- **Conclusão:** 2026-12-19 21:18
+- **Estado:** concluído
+- **Ficheiros:** frontend/src/pages/farmacia/index.tsx
+- [x] Implementar layout com sidebar (`Dashboard`, `Pedidos`, `Receitas`, `Produtos`, `Descontos`) e perfil/logout único no rodapé
+- [x] Implementar Dashboard com 4 KPIs (`Pedidos Hoje`, `Receita Hoje`, `Pendentes`, `Produtos`) sem cards de retalho (`Lâminas`, `Comprimidos`, `Receita Retalho`) e tabela `Pedidos Recentes`
+- [x] Manter gestão de encomendas na aba `Pedidos` + responsividade mobile
+- [x] Verificação (`frontend tsc --noEmit` + `vite build` OK)
+
+### Sincronizar `usuarios.ativo` ao ativar/suspender farmácia (fix 403 no login da farmácia)
+- **Início:** 2026-12-19 12:36
+- **Conclusão:** 2026-12-19 12:37
+- **Estado:** concluído
+- **Ficheiros:** backend/src/modules/admin/routes.ts
+- [x] Sincronizar `usuarios.ativo` ao atualizar farmácia (`PUT /admin/farmacias/:id`) e ao consultar/regenerar credenciais (`POST /admin/farmacias/:id/credenciais`)
+- [x] Verificação (`backend npm run build` OK)
+
+### Copiar apenas a palavra-passe nas credenciais da farmácia
+- **Início:** 2026-12-19 12:34
+- **Conclusão:** 2026-12-19 12:35
+- **Estado:** concluído
+- **Ficheiros:** frontend/src/pages/admin/FarmaciasAdminPage.tsx
+- [x] Alterar botões de cópia nos modais de credenciais para copiar apenas `senhaTemporaria` (ou o e-mail caso não haja senha nova)
+- [x] Verificação (`frontend tsc --noEmit` + `vite build` OK)
+
+### Alinhar todo o Admin à paleta azul-petróleo/teal e remover textos/elementos com cara de IA
+- **Início:** 2026-12-19 12:29
+- **Conclusão:** 2026-12-19 12:31
+- **Estado:** concluído
+- **Ficheiros:** frontend/src/pages/admin/{LoginAdminPage,AdminLayout,DashboardAdminPage,AcompanhamentoAdminPage,FarmaciasAdminPage,EstafetasAdminPage,FinancasAdminPage,MarcasAdminPage,UsuariosAdminPage}.tsx
+- [x] Alinhar cores de marca/botões/tabs/inputs/gráfico/cards escuros de todas as páginas admin para azul-petróleo/teal (`#0B2D39` / `#154A5C` / `teal-600`)
+- [x] Remover referências e visual típico de "Assistente IA" / "inteligência artificial" / `Sparkles` no admin (`Ayla · Operações`, ícone `MessageSquare`/`Activity`, textos operacionais diretos)
+- [x] Verificação (`frontend tsc --noEmit` + `vite build` OK)
+
+### Trocar paletas: Azul-petróleo/Teal no Admin e Verde nas Farmácias
+- **Início:** 2026-12-19 12:25
+- **Conclusão:** 2026-12-19 12:27
+- **Estado:** concluído
+- **Ficheiros:** frontend/src/pages/admin/{LoginAdminPage,AdminLayout}.tsx, frontend/src/pages/farmacia/{LoginFarmaciaPage,index}.tsx
+- [x] Passar `LoginAdminPage.tsx` e `AdminLayout.tsx` para azul-petróleo/teal (`#0B2D39` / `teal-600`)
+- [x] Passar `LoginFarmaciaPage.tsx` e `pages/farmacia/index.tsx` para verde (`#0F2E23` / `emerald-600`, mantendo correção do logo)
+- [x] Verificação (`frontend tsc --noEmit` + `vite build` OK)
+
+### Identidade visual própria (cores) para Farmácias
+- **Início:** 2026-12-19 12:23
+- **Conclusão:** 2026-12-19 12:25
+- **Estado:** concluído
+- **Ficheiros:** frontend/src/pages/farmacia/{LoginFarmaciaPage,index}.tsx
+- [x] Aplicar paleta azul-petróleo/teal (`#0B2D39` / `teal-600`) em `LoginFarmaciaPage.tsx` e corrigir proporção do logo (`self-start object-contain`)
+- [x] Alinhar cores do painel `pages/farmacia/index.tsx` com a paleta teal + skeleton loading
+- [x] Verificação (`frontend tsc --noEmit` + `vite build` OK)
+
+### Web-farmacia: backend API + login para farmácia
+- **Início:** 2026-12-19 12:30
+- **Conclusão:** 2026-12-19 12:35
+- **Estado:** concluído
+- **Ficheiros:** backend/src/middleware/auth.ts (novo), backend/src/modules/farmacias/routes.ts, frontend/src/pages/farmacia/{LoginFarmaciaPage.tsx (novo), index.tsx}, frontend/src/services/farmaciaApi.ts (novo), frontend/src/routes/index.tsx, frontend/src/services/index.ts
+- [x] Criar middleware de auth genérico (`auth`, `authorize`) para farmacia/cliente/estafeta
+- [x] Backend: `GET /farmacias/encomendas` (filtra por farmacia_id do token) e `PUT /farmacias/encomendas/:id/status` (valida ownership)
+- [x] Frontend: página de login para farmácia (LoginFarmaciaPage) com estilo similar ao estafeta
+- [x] Frontend: conectar FarmaciaPage à API real (farmaciaApi), adicionar botões de ação por status, logout
+- [x] Adicionar rota `/farmacia/login` no frontend
+- [x] Verificação (`backend npm run build` + `frontend tsc --noEmit` OK)
+
+---
+
+### Ver credenciais da farmácia (com verificação de palavra-passe)
+- **Início:** 2026-12-19 11:19
+- **Conclusão:** 2026-12-19 11:21
+- **Estado:** concluído
+- **Ficheiros:** backend/src/modules/admin/{farmaciasSchemas,routes}.ts, frontend/src/services/adminApi.ts, frontend/src/pages/admin/FarmaciasAdminPage.tsx
+- [x] Endpoint `POST /admin/farmacias/:id/credenciais` (verifica palavra-passe do admin/superadmin; devolve e-mail e gera nova senha temporária se solicitado ou caso a conta ainda não exista)
+- [x] Botão **Ver credenciais** no menu Ações de `FarmaciasAdminPage` + modal de verificação de palavra-passe e exibição/cópia das credenciais
+- [x] Verificação (`backend npm run build` + `frontend tsc --noEmit` + `vite build` OK)
+
+### Filtrar Utilizadores apenas para clientes (`tipo = 'cliente'`)
+- **Início:** 2026-12-19 10:14
+- **Conclusão:** 2026-12-19 10:17
+- **Estado:** concluído
+- **Ficheiros:** backend/src/modules/admin/routes.ts, frontend/src/pages/admin/UsuariosAdminPage.tsx
+- [x] Filtrar `GET /admin/usuarios` para retornar apenas `tipo = 'cliente'`
+- [x] Filtrar `u.tipo === 'cliente'` em `UsuariosAdminPage.tsx` (defesa adicional no frontend)
+- [x] Verificação (`backend npm run build` + `frontend tsc --noEmit` + `vite build` OK)
+
+### Faturamento Mensal por Farmácia (Admin Finanças)
+- **Início:** 2026-12-19 09:42
+- **Conclusão:** 2026-12-19 09:44
+- **Estado:** concluído
+- **Ficheiros:** backend/src/modules/admin/{financeController,financeSchemas,routes}.ts, frontend/src/services/adminApi.ts, frontend/src/pages/admin/FinancasAdminPage.tsx
+- [x] Endpoint `GET /admin/financas/faturamento-farmacias` (filtro por `mes=YYYY-MM`, totais do período, comissão 10%, valor a liquidar descontando liquidações concluídas)
+- [x] Secção "Faturamento Mensal por Farmácia" em `FinancasAdminPage` (seletor de mês, busca por farmácia, 3 cartões de resumo e tabela com `Farmácia`, `Faturamento`, `Concluído`, `Pedidos`, `Lucro`, `Valor a liquidar`)
+- [x] Verificação (`backend npm run build` + `frontend tsc --noEmit` + `vite build` OK)
+
+### Remover estado "em análise" de farmácias (apenas ativo/suspenso)
+- **Início:** 2026-12-19 09:38
+- **Conclusão:** 2026-12-19 09:40
+- **Estado:** concluído
+- **Ficheiros:** backend/src/modules/admin/{farmaciasSchemas,routes}.ts, frontend/src/pages/admin/FarmaciasAdminPage.tsx, frontend/src/services/adminApi.ts, supabase/migrations/20261219_001_farmacias_remover_em_analise.sql
+- [x] Remover `em_analise` dos schemas/rotas/queries do backend e definir default `ativa`
+- [x] Remover aba/opções/contadores `em_analise` no frontend (`FarmaciasAdminPage`, `adminApi`), manter apenas **Ativa** e **Suspensa** (com ação rápida Suspender/Ativar)
+- [x] Criar migration `20261219_001_farmacias_remover_em_analise.sql` para atualizar registos/constraint na BD
+- [x] Verificação (`backend npm run build` + `frontend tsc --noEmit` + `vite build` OK)
+
+### Skeleton Animation (estilo Instagram shimmer)
+- **Início:** 2026-12-19 09:33
+- **Conclusão:** 2026-12-19 09:35
+- **Estado:** concluído
+- **Ficheiros:** frontend/src/index.css, frontend/src/components/Skeleton.tsx, frontend/src/pages/admin/{Dashboard,Farmacias,Estafetas,Usuarios,Marcas,Financas}AdminPage.tsx
+- [x] Definir animação shimmer estilo Instagram (`ig-shimmer` + `.skeleton-shimmer`, GPU-composited e com `prefers-reduced-motion`) em `index.css`
+- [x] Criar componente reutilizável `Skeleton` + presets (`DashboardSkeleton`, `FarmaciasSkeleton`, `EstafetasSkeleton`, `UsuariosSkeleton`, `MarcasSkeleton`, `FinancasSkeleton`)
+- [x] Substituir loaders genéricos (`Loader2`/texto "Carregando...") nas 6 páginas admin de dados
+- [x] Verificação (`tsc --noEmit` + `vite build` OK)
+
 ### WebSocket (Socket.IO) + protecção de salas
 - **Início:** 2026-12-18
 - **Conclusão:** 2026-12-18

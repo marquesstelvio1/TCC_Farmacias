@@ -51,7 +51,7 @@ interface Pharmacy {
   telefone?: string;
   email?: string;
   responsavel?: string | null;
-  estado: 'ativa' | 'em_analise' | 'inativa';
+  estado: 'ativa' | 'inativa';
   ativa: boolean;
   criado_em: string;
   atualizado_em?: string;
@@ -119,6 +119,8 @@ export interface Marca {
   nome: string;
   logo_url: string | null;
   ativo: boolean;
+  produtos_count?: number;
+  farmacias_count?: number;
   criado_em: string;
   atualizado_em: string;
 }
@@ -143,8 +145,30 @@ export interface MetricasFinanceiras {
   total_pedidos: string;
   pedidos_entregues: string;
   pedidos_nao_pagos: string;
-  receita_pendente: string;
-  receita_perdida: string;
+  receita_pendente?: string;
+  receita_perdida?: string;
+}
+
+export interface FaturamentoFarmaciaItem {
+  id: number;
+  nome: string;
+  estado: 'ativa' | 'inativa';
+  ativa: boolean;
+  faturamento: number;
+  concluido: number;
+  pedidos_entregues: number;
+  pedidos_total: number;
+  lucro: number;
+  valor_a_liquidar: number;
+}
+
+export interface FaturamentoFarmaciasResponse {
+  mes: string;
+  taxa_comissao: number;
+  faturamento_periodo: number;
+  lucro_plataforma: number;
+  total_a_liquidar: number;
+  farmacias: FaturamentoFarmaciaItem[];
 }
 
 export interface ResumoEstafeta {
@@ -260,6 +284,34 @@ export const adminApi = {
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
       throw new Error(error.error || 'Erro ao criar farmácia');
+    }
+
+    return response.json();
+  },
+
+  async verCredenciaisFarmacia(
+    token: string,
+    id: number,
+    senhaAdmin: string,
+    regenerarSenha = false
+  ): Promise<{
+    nomeFarmacia: string;
+    email: string;
+    contaAtiva: boolean;
+    senhaTemporaria?: string;
+  }> {
+    const response = await apiFetch(`${API_BASE}/farmacias/${id}/credenciais`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ senhaAdmin, regenerarSenha }),
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || 'Erro ao verificar credenciais');
     }
 
     return response.json();
@@ -510,6 +562,20 @@ export const adminApi = {
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
       throw new Error(error.error || 'Erro ao carregar resumo de estafetas');
+    }
+
+    return response.json();
+  },
+
+  async getFaturamentoFarmacias(token: string, mes?: string): Promise<FaturamentoFarmaciasResponse> {
+    const qs = mes ? `?mes=${encodeURIComponent(mes)}` : '';
+    const response = await apiFetch(`${API_BASE}/financas/faturamento-farmacias${qs}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || 'Erro ao carregar faturamento por farmácia');
     }
 
     return response.json();

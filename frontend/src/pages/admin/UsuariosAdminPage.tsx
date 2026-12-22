@@ -3,6 +3,7 @@ import { Search, Filter, Mail, Plus, MoreVertical, CheckCircle, Clock, XCircle }
 import { useAuth } from '../../context/AuthContext';
 import type { AdminUser } from '../../services/adminApi';
 import { adminApi } from '../../services/adminApi';
+import { UsuariosSkeleton } from '../../components/Skeleton';
 
 type Filtro = 'todos' | 'ativos' | 'inativos';
 
@@ -23,7 +24,7 @@ export default function UsuariosAdminPage() {
     try {
       setLoading(true);
       const data = await adminApi.getUsuarios(token);
-      setUsuarios(data);
+      setUsuarios(data.filter((u) => u.tipo === 'cliente'));
     } catch (err: any) {
       setError(err.error || 'Erro ao carregar utilizadores');
     } finally {
@@ -80,12 +81,12 @@ export default function UsuariosAdminPage() {
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-xs font-semibold tracking-widest text-emerald-600 uppercase mb-1">
+          <p className="text-xs font-semibold tracking-widest text-teal-700 uppercase mb-1">
             GESTÃO DA PLATAFORMA
           </p>
           <h1 className="text-2xl font-bold text-gray-900">Utilizadores</h1>
         </div>
-        <button className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+        <button className="flex items-center gap-2 bg-[#0B2D39] hover:bg-[#154A5C] text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
           <Plus size={18} />
           Convidar utilizador
         </button>
@@ -142,7 +143,7 @@ export default function UsuariosAdminPage() {
                 onClick={() => setFiltro(f)}
                 className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
                   filtro === f
-                    ? 'bg-emerald-100 text-emerald-700'
+                    ? 'bg-teal-50 text-teal-700'
                     : 'text-gray-600 hover:bg-gray-100'
                 }`}
               >
@@ -158,7 +159,7 @@ export default function UsuariosAdminPage() {
                 placeholder="Buscar..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-10 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 w-64"
+                className="pl-10 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-600 w-64"
               />
             </div>
             <button className="flex items-center gap-2 px-3 py-2 border border-gray-200 rounded-lg text-sm text-gray-600 hover:bg-gray-50">
@@ -169,7 +170,7 @@ export default function UsuariosAdminPage() {
         </div>
 
         {loading ? (
-          <div className="p-8 text-center text-gray-500 text-sm">Carregando...</div>
+          <UsuariosSkeleton />
         ) : filtered.length === 0 ? (
           <div className="p-8 text-center text-gray-500 text-sm">
             {search ? 'Nenhum utilizador encontrado' : 'Nenhum utilizador cadastrado'}
