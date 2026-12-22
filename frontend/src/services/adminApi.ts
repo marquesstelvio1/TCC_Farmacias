@@ -1,3 +1,5 @@
+import { supabase } from './supabase';
+
 const API_BASE = '/api/admin';
 
 /**
@@ -503,22 +505,35 @@ export const adminApi = {
     }
   },
 
-  async uploadLogo(token: string, id: number, file: File): Promise<Marca> {
-    const formData = new FormData();
-    formData.append('logo', file);
-
-    const response = await apiFetch(`${API_BASE}/marcas/${id}/logo`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-      body: formData,
-    });
-
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({}));
-      throw new Error(error.error || 'Erro ao enviar logo');
+  async uploadLogo(token: string, id: number, file: File, nome: string, ativo = true): Promise<Marca> {
+    if (!file.type.startsWith('image/')) {
+      throw new Error('Selecione um ficheiro de imagem válido.');
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      throw new Error('A imagem deve ter no máximo 5 MB.');
     }
 
-    return response.json();
+    const ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '') || 'png';
+    const filePath = `marcas/marca-${id}-${crypto.randomUUID()}.${ext}`;
+
+    const { data, error } = await supabase.storage
+      .from('produtos')
+      .upload(filePath, file, {
+        cacheControl: '3600',
+        upsert: false,
+        contentType: file.type,
+      });
+
+    if (error) {
+      throw new Error(error.message || 'Erro ao enviar logo para o bucket produtos');
+    }
+
+    const { data: urlData } = supabase.storage.from('produtos').getPublicUrl(data.path);
+    return this.atualizarMarca(token, id, {
+      nome,
+      ativo,
+      logo_url: urlData.publicUrl,
+    });
   },
 
   // -------------------------------------------------------------- FINANÇAS

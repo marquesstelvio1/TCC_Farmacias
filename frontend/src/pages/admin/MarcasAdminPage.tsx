@@ -37,8 +37,18 @@ export default function MarcasAdminPage() {
     try {
       setSaving(true);
       setError('');
-      const atualizada = await adminApi.uploadLogo(token, marca.id, file);
-      setMarcas(marcas.map((m) => (m.id === marca.id ? atualizada : m)));
+      const atualizada = await adminApi.uploadLogo(token, marca.id, file, marca.nome, marca.ativo);
+      setMarcas(
+        marcas.map((m) =>
+          m.id === marca.id
+            ? {
+                ...atualizada,
+                produtos_count: atualizada.produtos_count ?? m.produtos_count,
+                farmacias_count: atualizada.farmacias_count ?? m.farmacias_count,
+              }
+            : m
+        )
+      );
       setUploadModal(null);
     } catch (err: any) {
       setError(err.message || 'Erro ao enviar logo');
@@ -56,7 +66,17 @@ export default function MarcasAdminPage() {
         ativo: marca.ativo,
         logo_url: null,
       });
-      setMarcas(marcas.map((m) => (m.id === marca.id ? atualizada : m)));
+      setMarcas(
+        marcas.map((m) =>
+          m.id === marca.id
+            ? {
+                ...atualizada,
+                produtos_count: atualizada.produtos_count ?? m.produtos_count,
+                farmacias_count: atualizada.farmacias_count ?? m.farmacias_count,
+              }
+            : m
+        )
+      );
     } catch (err: any) {
       setError(err.message || 'Erro ao remover logo');
     }

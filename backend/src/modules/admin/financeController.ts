@@ -37,6 +37,20 @@ function detectImageType(buf: Buffer): 'png' | 'jpg' | 'gif' | 'webp' | null {
 }
 
 // MARCAS
+async function fetchMarcaComContagem(id: number | string) {
+  const result = await pool.query(
+    `SELECT m.*,
+            COUNT(p.id)::int AS produtos_count,
+            COUNT(DISTINCT p.farmacia_id)::int AS farmacias_count
+     FROM marcas m
+     LEFT JOIN produtos p ON LOWER(TRIM(p.marca)) = LOWER(TRIM(m.nome))
+     WHERE m.id = $1
+     GROUP BY m.id`,
+    [id]
+  );
+  return result.rows[0];
+}
+
 export async function getMarcas(req: Request, res: Response) {
   try {
     const data = parseInput(marcasQuerySchema, req.query, res, 'query');
@@ -84,7 +98,7 @@ export async function criarMarca(req: Request, res: Response) {
       [data.nome, data.logo_url || null, data.ativo]
     );
     logger.info('Marca criada', { id: result.rows[0].id, nome: data.nome });
-    res.status(201).json(result.rows[0]);
+    res.status(201).json(await fetchMarcaComContagem(result.rows[0].id));
   } catch (error: any) {
     logger.error('Erro ao criar marca', error);
     if (error.code === '23505') {
@@ -123,7 +137,7 @@ export async function atualizarMarca(req: Request, res: Response) {
 
     await client.query('COMMIT');
     logger.info('Marca atualizada', { id: req.params.id, nome: nomeNovo });
-    res.json(result.rows[0]);
+    res.json(await fetchMarcaComContagem(req.params.id));
   } catch (error: any) {
     await client.query('ROLLBACK').catch(() => {});
     logger.error('Erro ao atualizar marca', error);
@@ -175,13 +189,13 @@ export async function uploadLogo(req: Request, res: Response) {
     fs.writeFileSync(path.join(dir, fileName), req.file.buffer);
 
     const logoUrl = `/api/uploads/marcas/${fileName}`;
-    const updated = await pool.query(
-      'UPDATE marcas SET logo_url = $1, atualizado_em = NOW() WHERE id = $2 RETURNING *',
+    await pool.query(
+      'UPDATE marcas SET logo_url = $1, atualizado_em = NOW() WHERE id = $2',
       [logoUrl, req.params.id]
     );
 
     logger.info('Logo de marca carregado', { marca: req.params.id, arquivo: fileName });
-    res.json(updated.rows[0]);
+    res.json(await fetchMarcaComContagem(req.params.id));
   } catch (error: any) {
     logger.error('Erro ao fazer upload de logo', error);
     res.status(500).json({ error: 'Erro ao fazer upload de logo' });
