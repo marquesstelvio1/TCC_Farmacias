@@ -710,6 +710,21 @@ export const adminApi = {
 
     return response.json();
   },
+
+  async getSugestoesPerguntas(token: string): Promise<string[]> {
+    const response = await apiFetch(`${API_BASE}/acompanhamento/sugestoes`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || 'Erro ao gerar sugestões');
+    }
+
+    const data = await response.json();
+    return data.sugestoes || [];
+  },
 };
 
 export type { AdminUser, Pharmacy, DashboardStats, AcompanhamentoMetricas, ChatMessage };

@@ -27,7 +27,35 @@
 
 ## Planeado
 
+### Sugestões dinâmicas de perguntas com IA
+
+- **Início:** 2026-12-23 10:20
+- **Conclusão:** 2026-12-23 10:25
+- **Estado:** concluído
+- **Ficheiros:** backend/src/modules/admin/acompanhamento.ts, frontend/src/services/adminApi.ts, frontend/src/pages/admin/AcompanhamentoAdminPage.tsx
+- [x] Backend: endpoint `POST /api/admin/acompanhamento/sugestoes` para gerar 3 perguntas variadas com base nos dados atuais
+- [x] Frontend: função `getSugestoesPerguntas` no adminApi
+- [x] Frontend: estado `sugestoes` dinâmico em AcompanhamentoAdminPage, recarregado a cada nova conversa
+- [x] Frontend: substituir array estático `SUGESTOES` por sugestões da API (com fallback default)
+- [x] Verificação (`backend npm run build` + `frontend tsc --noEmit` OK)
+
+---
+
+### Ayla mais operacional (sem saudações no início)
+
+- **Início:** 2026-12-23 10:15
+- **Conclusão:** 2026-12-23 10:17
+- **Estado:** concluído
+- **Ficheiros:** backend/src/modules/admin/acompanhamento.ts, backend/src/modules/chatbot/chatbotController.ts
+- [x] Remover saudações (Olá, Oi, Bom dia) do systemPrompt do chat de acompanhamento
+- [x] Remover saudações do systemPrompt do relatório de acompanhamento
+- [x] Remover saudações do systemPrompt do chatbot geral
+- [x] Verificação (`backend npm run build` OK)
+
+---
+
 ### Admin/Farmácias — remover coluna "Responsável" e ativar botão de ações (…)
+
 - **Início:** 2026-12-23 11:58
 - **Conclusão:** 2026-12-23 12:05
 - **Estado:** concluído
@@ -37,6 +65,7 @@
 - [x] Verificação no browser (login + `/admin/farmacias`, screenshot OK, 0 erros de consola) — o utilizador viaja uma versão antiga porque o dev server `:5173` tinha caído; reposto com `npm run admin`
 
 ### App Android "cuida+ Estafetas" — Splash Animation (Coração + Cruz + Cuida+)
+
 - **Início:** 2026-12-23 12:21
 - **Conclusão:** 2026-12-23 12:25
 - **Estado:** concluído
@@ -46,6 +75,7 @@
 - [x] Integrar no arranque da rota `/estafeta/*` e verificar (`tsc --noEmit` + `npm run cap:sync` OK)
 
 ### App Android "cuida+ Estafetas" — Cadastramento por Etapas (4 passos)
+
 - **Início:** 2026-12-23 12:12
 - **Conclusão:** 2026-12-23 12:12
 - **Estado:** concluído
@@ -54,6 +84,7 @@
 - [x] Verificação (`tsc --noEmit` + `npm run cap:sync` OK)
 
 ### App Android "cuida+ Estafetas" — UI Mobile-App (Login, Registo e Painel com Bottom Nav)
+
 - **Início:** 2026-12-23 12:09
 - **Conclusão:** 2026-12-23 12:10
 - **Estado:** concluído
@@ -64,6 +95,7 @@
 - [x] Verificação (`tsc --noEmit` + `cap:sync` OK)
 
 ### App Android "cuida+ Estafetas" — Candidaturas (BI/Livrete), Deleção, Veículos e Recargas (≥500 AOA)
+
 - **Início:** 2026-12-23 11:38
 - **Conclusão:** 2026-12-23 11:43
 - **Estado:** concluído
@@ -76,6 +108,7 @@
 - [x] Verificação (`backend npm run build`, `frontend npx tsc --noEmit`, `npm run cap:sync` OK)
 
 ### App Android "cuida+ Estafetas" — Fase 1 (Capacitor, Auth e Base de Dados)
+
 - **Início:** 2026-12-23 11:26
 - **Conclusão:** 2026-12-23 11:32
 - **Estado:** concluído
@@ -86,6 +119,7 @@
 - [x] Verificação (`tsc --noEmit`, `build:estafeta`, `npx cap add android`, `npx cap sync android` OK)
 
 ### SKU automático + Gestão e reutilização de marcas entre farmácias
+
 - **Início:** 2026-12-21 11:14
 - **Conclusão:** 2026-12-21 11:18
 - **Estado:** concluído
@@ -96,6 +130,7 @@
 - [x] Verificação (`backend npm run build` + `frontend tsc --noEmit` + `vite build` OK)
 
 ### Upload de imagens de produtos no bucket Supabase "produtos"
+
 - **Início:** 2026-12-21 11:06
 - **Conclusão:** 2026-12-21 11:08
 - **Estado:** concluído
@@ -105,6 +140,7 @@
 - [x] Verificação (`frontend tsc --noEmit` + `vite build` OK)
 
 ### Aba Catálogo/Produtos da Farmácia + Exportação PDF para Ayla
+
 - **Início:** 2026-12-19 22:16
 - **Conclusão:** 2026-12-21 10:54
 - **Estado:** concluído
@@ -115,6 +151,7 @@
 - [x] Verificação (`backend npm run build` + `frontend tsc --noEmit` + `vite build` OK)
 
 ### Persistência do Perfil da Farmácia (Migration + RLS + Backend API + Frontend)
+
 - **Início:** 2026-12-19 22:09
 - **Conclusão:** 2026-12-19 22:10
 - **Estado:** concluído
@@ -126,6 +163,7 @@
 - [x] Verificação (`backend npm run build` + `frontend tsc --noEmit` + `vite build` OK)
 
 ### Adicionar abas Faturamento e Perfil ao Portal da Farmácia
+
 - **Início:** 2026-12-19 22:05
 - **Conclusão:** 2026-12-19 22:06
 - **Estado:** concluído
@@ -136,6 +174,7 @@
 - [x] Verificação (`frontend tsc --noEmit` + `vite build` OK)
 
 ### Notificações Socket.IO (operacional/falhas/erros) + Validador de sessão (`sessionStorage`) com logout automático (Farmácia e Admin)
+
 - **Início:** 2026-12-19 21:26
 - **Conclusão:** 2026-12-19 21:27
 - **Estado:** concluído
@@ -146,6 +185,7 @@
 - [x] Verificação (`frontend tsc --noEmit` + `vite build` OK)
 
 ### Redesenhar Portal da Farmácia (Dashboard + Sidebar sem duplicações nem cards de retalho)
+
 - **Início:** 2026-12-19 21:17
 - **Conclusão:** 2026-12-19 21:18
 - **Estado:** concluído
@@ -156,6 +196,7 @@
 - [x] Verificação (`frontend tsc --noEmit` + `vite build` OK)
 
 ### Sincronizar `usuarios.ativo` ao ativar/suspender farmácia (fix 403 no login da farmácia)
+
 - **Início:** 2026-12-19 12:36
 - **Conclusão:** 2026-12-19 12:37
 - **Estado:** concluído
@@ -164,6 +205,7 @@
 - [x] Verificação (`backend npm run build` OK)
 
 ### Copiar apenas a palavra-passe nas credenciais da farmácia
+
 - **Início:** 2026-12-19 12:34
 - **Conclusão:** 2026-12-19 12:35
 - **Estado:** concluído
@@ -172,6 +214,7 @@
 - [x] Verificação (`frontend tsc --noEmit` + `vite build` OK)
 
 ### Alinhar todo o Admin à paleta azul-petróleo/teal e remover textos/elementos com cara de IA
+
 - **Início:** 2026-12-19 12:29
 - **Conclusão:** 2026-12-19 12:31
 - **Estado:** concluído
@@ -181,6 +224,7 @@
 - [x] Verificação (`frontend tsc --noEmit` + `vite build` OK)
 
 ### Trocar paletas: Azul-petróleo/Teal no Admin e Verde nas Farmácias
+
 - **Início:** 2026-12-19 12:25
 - **Conclusão:** 2026-12-19 12:27
 - **Estado:** concluído
@@ -190,6 +234,7 @@
 - [x] Verificação (`frontend tsc --noEmit` + `vite build` OK)
 
 ### Identidade visual própria (cores) para Farmácias
+
 - **Início:** 2026-12-19 12:23
 - **Conclusão:** 2026-12-19 12:25
 - **Estado:** concluído
@@ -199,6 +244,7 @@
 - [x] Verificação (`frontend tsc --noEmit` + `vite build` OK)
 
 ### Web-farmacia: backend API + login para farmácia
+
 - **Início:** 2026-12-19 12:30
 - **Conclusão:** 2026-12-19 12:35
 - **Estado:** concluído
@@ -213,6 +259,7 @@
 ---
 
 ### Ver credenciais da farmácia (com verificação de palavra-passe)
+
 - **Início:** 2026-12-19 11:19
 - **Conclusão:** 2026-12-19 11:21
 - **Estado:** concluído
@@ -222,6 +269,7 @@
 - [x] Verificação (`backend npm run build` + `frontend tsc --noEmit` + `vite build` OK)
 
 ### Filtrar Utilizadores apenas para clientes (`tipo = 'cliente'`)
+
 - **Início:** 2026-12-19 10:14
 - **Conclusão:** 2026-12-19 10:17
 - **Estado:** concluído
@@ -231,6 +279,7 @@
 - [x] Verificação (`backend npm run build` + `frontend tsc --noEmit` + `vite build` OK)
 
 ### Faturamento Mensal por Farmácia (Admin Finanças)
+
 - **Início:** 2026-12-19 09:42
 - **Conclusão:** 2026-12-19 09:44
 - **Estado:** concluído
@@ -240,6 +289,7 @@
 - [x] Verificação (`backend npm run build` + `frontend tsc --noEmit` + `vite build` OK)
 
 ### Remover estado "em análise" de farmácias (apenas ativo/suspenso)
+
 - **Início:** 2026-12-19 09:38
 - **Conclusão:** 2026-12-19 09:40
 - **Estado:** concluído
@@ -250,6 +300,7 @@
 - [x] Verificação (`backend npm run build` + `frontend tsc --noEmit` + `vite build` OK)
 
 ### Skeleton Animation (estilo Instagram shimmer)
+
 - **Início:** 2026-12-19 09:33
 - **Conclusão:** 2026-12-19 09:35
 - **Estado:** concluído
@@ -260,6 +311,7 @@
 - [x] Verificação (`tsc --noEmit` + `vite build` OK)
 
 ### WebSocket (Socket.IO) + protecção de salas
+
 - **Início:** 2026-12-18
 - **Conclusão:** 2026-12-18
 - **Estado:** concluído
@@ -274,6 +326,7 @@
 - [x] Nota: outra sessão em paralelo reescreveu `server.ts` (helmet/rate-limiter/CORS) e removeu `initSocket` — reaplicado
 
 ### Segurança: Rate Limiting, HTTPS/Helmet, CORS, Proteção Admin e SQL Injection
+
 - **Início:** 2026-12-18 17:26
 - **Conclusão:** 2026-12-18 17:28
 - **Estado:** concluído
@@ -285,6 +338,7 @@
 - [x] Verificação (`backend npm run build`)
 
 ### Sessões JWT mais longas (12h)
+
 - **Início:** 2026-12-18
 - **Conclusão:** 2026-12-18
 - **Estado:** concluído
@@ -295,6 +349,7 @@
 - [x] Verificação: login real devolve token de 12 h (expira 19/12 04:47) e é aceite nos endpoints admin (200)
 
 ### Modal de farmácias: mapa visível + reconhecimento de área específica
+
 - **Início:** 2026-12-18 16:19
 - **Conclusão:** 2026-12-18 16:20
 - **Estado:** concluído
@@ -304,6 +359,7 @@
 - [x] Verificação (`tsc --noEmit` + `vite build`)
 
 ### Modal de registo de farmácias: NIF, mapa (lat/lng) e credenciais automáticas
+
 - **Início:** 2026-12-18 16:12
 - **Conclusão:** 2026-12-18 16:17
 - **Estado:** concluído
@@ -314,6 +370,7 @@
 - [x] Verificação (`backend npm run build` + `frontend tsc --noEmit` + `vite build`)
 
 ### Backend Marcas/Finanças/Estafetas + frontend ligado
+
 - **Início:** 2026-12-18
 - **Conclusão:** 2026-12-18
 - **Estado:** concluído
@@ -328,6 +385,7 @@
 - [x] Verificação: backend `npm run build` OK, frontend `tsc --noEmit` OK, `vite build` OK, **28/28 testes E2E API** (CRUD, upload+magic bytes+estático, 400/401/404, liquidar/confirmar, resumo), QA browser (Marcas + Finanças tabs, upload carregado, liquidação e confirmação com feedback, 0 erros de console). `npm test` backend: 1 falhanço pré-existente em `chatbot/test.ts` (script manual sem GOOGLE_API_KEY, faz process.exit)
 
 ### Persona Farmácia (página placeholder → funcional)
+
 - **Início:** 2026-12-18 01:10
 - **Conclusão:** 2026-12-18 01:15
 - **Estado:** concluído
@@ -338,6 +396,7 @@
 - [x] Verificação (tsc OK)
 
 ### Persona Cliente (expandir funcionalidades)
+
 - **Início:** 2026-12-18 01:10
 - **Conclusão:** 2026-12-18 01:20
 - **Estado:** concluído
@@ -348,6 +407,7 @@
 - [x] Verificação (tsc OK)
 
 ### Página de IA: personagem Ayla + auditoria de código, UI e UX
+
 - **Início:** 2026-12-18 10:22
 - **Conclusão:** 2026-12-18 10:26
 - **Estado:** concluído
@@ -358,6 +418,7 @@
 - [x] Verificação (`backend npm run build` + `frontend tsc --noEmit`)
 
 ### Corrigir erros de UI da tela de login do admin
+
 - **Início:** 2026-12-18 10:11
 - **Conclusão:** 2026-12-18 10:14
 - **Estado:** concluído
@@ -367,6 +428,7 @@
 - [x] Verificação (`tsc --noEmit` + `vite build` + screenshots desktop/mobile)
 
 ### Farmácias (redesign) + contexto angolano
+
 - **Início:** 2026-12-17 (tarefa ativa)
 - **Conclusão:** 2026-12-17
 - **Estado:** concluído
@@ -376,6 +438,7 @@
 - [x] Verificação (tsc + build + QA browser)
 
 ### Página Assistente IA (redesign frontend)
+
 - **Início:** 2026-12-17 18:26
 - **Conclusão:** 2026-12-17 18:45
 - **Estado:** concluído
@@ -390,6 +453,7 @@
 - [x] Nota: `SUPERADMIN_PASSWORD` do `.env` **não** corresponde ao hash da BD (pré-existente) — QA feito com token assinado; login real precisa de alinhar password
 
 ### 2. Fluxo de cadastro de farmácias
+
 - [x] Definir: registo self-service ou só via admin? → **só via admin** (decisão do utilizador)
 - [x] Backend: endpoint(s) de registo de farmácia → já existia (POST /admin/farmacias)
 - [x] Frontend: formulário de cadastro → já existia em FarmaciasAdminPage (painel admin)
@@ -397,15 +461,18 @@
 - [x] Testar fluxo de criação de farmácia
 
 ### 3. Testar o fluxo de farmácias — **OBSOLETA** (2026-12-17)
+
 - [x] ~~Login persona farmacia (:5174)~~ — não existe persona/login de farmácia no projeto
 - [x] ~~Fluxo cadastro → aprovação → gestão~~ — sem self-service (decisão: registo só via admin); sem persona farmácia
 
 ### 4. CRUD total de farmácias
+
 - [x] Backend: GET/POST/PUT/DELETE farmácias completo
 - [x] Frontend: FarmaciasAdminPage ligada à API real (listar, criar, editar, ativar/desativar)
 - [x] Testar CRUD end-to-end
 
 ### 5. Acompanhamento com IA
+
 - [x] Rever chatbotController/OCR existente
 - [x] Definir que "acompanhamento" significa → **registo do comportamento dos clientes**: o que mais fazem, o que mais compram, recursos mais usados (decisão do utilizador 2026-12-17)
 - [x] Implementar + testar fluxo com IA
@@ -413,6 +480,7 @@
 ## Concluído recentemente
 
 ### Botão de ações (⋯) da tabela de farmácias não abria + coluna "Responsável"
+
 - **Início:** 2026-12-18 16:05
 - **Conclusão:** 2026-12-18 16:20
 - **Estado:** concluído
@@ -423,6 +491,7 @@
 - [x] Verificação: `tsc --noEmit` OK, `vite build` OK, QA browser — cabeçalhos sem "Responsável", menu visível (144×74), Editar abre o modal, 0 erros de console
 
 ### Logo a aparecer preta no browser do utilizador
+
 - **Início:** 2026-12-17 18:40
 - **Conclusão:** 2026-12-17 18:55
 - **Estado:** concluído
@@ -432,6 +501,7 @@
 - [x] `tsc` + `npm run build` OK; QA: logo branca renderizada, amostra de pixeis centro=(255,255,255,234), 0 erros de console
 
 ### Login redesenhado
+
 - **Início:** 2026-12-17 13:45
 - **Conclusão:** 2026-12-17 13:55
 - **Estado:** concluído
@@ -442,6 +512,7 @@
 - [x] Testado: login E2E no browser OK, tsc limpo, 0 erros de console
 
 ### Dashboard redesenhado (mockup) + logo cuida+
+
 - **Início:** 2026-12-17 13:00
 - **Conclusão:** 2026-12-17 13:35
 - **Estado:** concluído
@@ -454,6 +525,7 @@
 - [x] Testado no browser: cartões com dados reais, 6 linhas, nav ativo correto, logo carregada, 0 erros de console; tsc + builds OK
 
 ### 401 → derrubar sessão e voltar ao login
+
 - **Início:** 2026-12-17 12:35
 - **Conclusão:** 2026-12-17 12:45
 - **Estado:** concluído
@@ -465,6 +537,7 @@
 - [x] Testado E2E: token inválido → redirect, banner visível, localStorage limpo, re-login OK; fluxo normal sem regressões; tsc limpo
 
 ### Acompanhamento com IA (admin: relatório + chat)
+
 - **Início:** 2026-12-17 11:45
 - **Conclusão:** 2026-12-17 12:20
 - **Estado:** concluído
@@ -479,6 +552,7 @@
 - [x] Verificado: tsc backend/frontend + builds OK
 
 ### Cadastro/CRUD de farmácias (validação + E2E)
+
 - **Início:** 2026-12-17 11:15
 - **Conclusão:** 2026-12-17 11:35
 - **Estado:** concluído
@@ -492,6 +566,7 @@
 - [x] Verificado: `tsc --skipLibCheck` no backend OK
 
 ### Terminar o admin
+
 - **Início:** 2026-12-17 10:45
 - **Conclusão:** 2026-12-17 11:10
 - **Estado:** concluído
@@ -505,6 +580,7 @@
 - [x] Verificado: tsc limpo, vite build OK, QA browser — login → 3 rotas → logout → redirect, 0 erros de console
 
 ### Logs coloridos
+
 - **Início:** 2026-12-16 21:58
 - **Conclusão:** 2026-12-16 22:00
 - **Estado:** concluído
@@ -518,6 +594,7 @@
 ## Concluído recentemente
 
 ### Logs de depuração (backend)
+
 - **Início:** 2026-12-16 21:28
 - **Conclusão:** 2026-12-16 21:30
 - **Estado:** concluído
@@ -531,6 +608,7 @@
 - [x] Verificação (tsc build)
 
 ### Password admin + fixes backend
+
 - **Início:** 2026-12-16 21:40
 - **Conclusão:** 2026-12-16 21:55
 - **Estado:** concluído
@@ -544,6 +622,7 @@
 - [x] Verificado: health/db OK, login → token superadmin
 
 ### Fix "React is not defined" + setup frontend
+
 - **Início:** 2026-12-16 22:05
 - **Conclusão:** 2026-12-16 22:15
 - **Estado:** concluído
@@ -556,6 +635,7 @@
 - [x] Verificado: tsc limpo, vite build OK, preview renderiza sem erros React
 
 ### Portas Vite por persona
+
 - **Início:** 2026-12-16 22:18
 - **Conclusão:** 2026-12-16 22:25
 - **Estado:** concluído
@@ -567,6 +647,7 @@
 - [x] Verificado: dev:admin sobe em 5173
 
 ### Dashboard: count de clientes
+
 - **Início:** 2026-12-16 22:40
 - **Conclusão:** 2026-12-16 22:45
 - **Estado:** concluído
@@ -577,6 +658,7 @@
 - [x] Verificado: dashboard retorna totalUsuarios=0 via proxy
 
 ### .gitignore para CI/CD
+
 - **Início:** 2026-12-16 23:00
 - **Conclusão:** 2026-12-16 23:05
 - **Estado:** concluído
@@ -588,6 +670,7 @@
 - [x] Ficheiro `nul` (artefacto Git Bash) adicionado ao ignore + removido do working tree
 
 ### Logo alinhada no login
+
 - **Início:** 2026-12-17 23:10
 - **Conclusão:** 2026-12-17 23:15
 - **Estado:** concluído
@@ -597,6 +680,7 @@
 - [x] Logo alinhada com o texto abaixo
 
 ### Logo cortada à direita
+
 - **Início:** 2026-12-17 23:20
 - **Conclusão:** 2026-12-17 23:25
 - **Estado:** concluído
@@ -605,6 +689,7 @@
 - [x] Logo agora renderiza por completo
 
 ### Auto-registro de estafetas
+
 - **Início:** 2026-12-17 23:50
 - **Conclusão:** 2026-12-18 00:05
 - **Estado:** concluído
@@ -619,6 +704,7 @@
 - [x] Verificação: tsc backend/frontend OK
 
 ### Utilizadores (redesign mockup)
+
 - **Início:** 2026-12-18 00:10
 - **Conclusão:** 2026-12-18 00:15
 - **Estado:** concluído
@@ -631,6 +717,7 @@
 - [x] Verificação: tsc OK
 
 ### Marcas (CRUD frontend mock)
+
 - **Início:** 2026-12-18 00:20
 - **Conclusão:** 2026-12-18 00:25
 - **Estado:** concluído
@@ -641,6 +728,7 @@
 - [x] Verificação: tsc OK
 
 ### Encomendas (CRUD frontend mock)
+
 - **Início:** 2026-12-18 00:50
 - **Conclusão:** 2026-12-18 01:00
 - **Estado:** concluído
@@ -654,6 +742,7 @@
 - [x] Verificação: tsc OK
 
 *(vazio — entradas concluídas são arquivadas aqui por 7 dias)*
+
 - **Conclusão:** 2026-12-18 00:40
 - **Estado:** concluído
 - **Ficheiros:** frontend/src/pages/admin/FinancasAdminPage.tsx (novo), routes/index.tsx, AdminLayout.tsx

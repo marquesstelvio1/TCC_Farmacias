@@ -32,7 +32,7 @@ interface Conversa {
 const CHAVE_STORAGE_BASE = 'admin_conversas_ia';
 const MAX_MENSAGEM_CHARS = 2000;
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-const SUGESTOES = ['Que farmácias devo rever?', 'Compara as entregas com ontem'];
+const SUGESTOES_DEFAULT = ['Como estão as encomendas hoje?', 'Quais farmácias precisam de atenção?', 'Qual o status dos estafetas?'];
 const FONTES = ['Encomendas', 'Farmácias', 'Estafetas'];
 
 function obterChaveStorage(usuarioId?: string | number): string {
@@ -270,6 +270,7 @@ export default function AcompanhamentoAdminPage() {
   const [erroChat, setErroChat] = useState('');
   const [sinais, setSinais] = useState<DashboardStats['requerAtencao'] | null>(null);
   const [analiseEm, setAnaliseEm] = useState<number | null>(null);
+  const [sugestoes, setSugestoes] = useState<string[]>(SUGESTOES_DEFAULT);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const ativa = conversas.find((c) => c.id === ativaId) || conversas[0];
@@ -309,6 +310,26 @@ export default function AcompanhamentoAdminPage() {
       ativo = false;
     };
   }, [token]);
+
+  // Carregar sugestões dinâmicas com IA
+  useEffect(() => {
+    if (!token) return;
+    let ativo = true;
+    adminApi
+      .getSugestoesPerguntas(token)
+      .then((sugestoes) => {
+        if (!ativo) return;
+        if (Array.isArray(sugestoes) && sugestoes.length > 0) {
+          setSugestoes(sugestoes);
+        }
+      })
+      .catch(() => {
+        if (ativo) setSugestoes(SUGESTOES_DEFAULT);
+      });
+    return () => {
+      ativo = false;
+    };
+  }, [token, ativaId]);
 
   // Rolar para o fim quando chegam mensagens
   useEffect(() => {
@@ -526,7 +547,7 @@ export default function AcompanhamentoAdminPage() {
               Sugestões para a Ayla
             </p>
             <div className="flex flex-wrap gap-2">
-              {SUGESTOES.map((s) => (
+              {sugestoes.map((s) => (
                 <button
                   key={s}
                   type="button"

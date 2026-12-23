@@ -24,7 +24,8 @@ export class ChatbotController {
       const aiService = AIServiceFactory.getService('auto');
 
       let systemPrompt = `Você é um assistente virtual especializado em farmácias.
-Responda de forma clara, profissional e útil.
+Responda de forma clara, profissional, útil e direta.
+NÃO use saudações (Olá, Oi, Bom dia, etc.) no início das respostas. Vá direto ao ponto.
 Use português brasileiro em todas as respostas.`;
 
       if (context) {
