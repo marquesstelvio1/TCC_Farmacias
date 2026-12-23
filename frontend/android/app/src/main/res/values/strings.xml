@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">cuida+ Estafetas</string>
+    <string name="title_activity_main">cuida+ Estafetas</string>
+    <string name="package_name">ao.cuidamais.estafetas</string>
+    <string name="custom_url_scheme">ao.cuidamais.estafetas</string>
+</resources>

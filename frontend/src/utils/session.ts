@@ -1,4 +1,4 @@
-export type SessionScope = 'admin' | 'farmacia';
+export type SessionScope = 'admin' | 'farmacia' | 'estafeta';
 
 const TOKEN_KEY = (scope: SessionScope) => `${scope}_token`;
 const USER_KEY = (scope: SessionScope) => `${scope}_usuario`;
@@ -35,15 +35,15 @@ export function limparSessao(scope: SessionScope): void {
 }
 
 export function obterTokenSessao(scope: SessionScope): string | null {
-  return sessionStorage.getItem(TOKEN_KEY(scope));
+  return sessionStorage.getItem(TOKEN_KEY(scope)) || localStorage.getItem(TOKEN_KEY(scope));
 }
 
 export function obterSessaoValida<T extends { tipo?: string }>(
   scope: SessionScope,
   rolesPermitidos: string[]
 ): { token: string; usuario: T } | null {
-  const token = sessionStorage.getItem(TOKEN_KEY(scope));
-  const rawUser = sessionStorage.getItem(USER_KEY(scope));
+  const token = sessionStorage.getItem(TOKEN_KEY(scope)) || localStorage.getItem(TOKEN_KEY(scope));
+  const rawUser = sessionStorage.getItem(USER_KEY(scope)) || localStorage.getItem(USER_KEY(scope));
 
   if (!token || !rawUser || tokenExpirado(token)) {
     return null;

@@ -46,3 +46,95 @@
     }
   }
 }
+
+@keyframes cuida-heart-beat {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  55% {
+    transform: scale(0.96);
+  }
+  75% {
+    transform: scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes cuida-cross-pop {
+  0%, 42% {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  72% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes cuida-text-rise {
+  0%, 50% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-cuida-heart {
+  animation: cuida-heart-beat 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-cuida-cross {
+  transform-origin: center;
+  animation: cuida-cross-pop 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-cuida-text {
+  animation: cuida-text-rise 1.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes cuida-ecg-draw {
+  0%, 52% {
+    opacity: 0;
+    stroke-dashoffset: 320;
+  }
+  58% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-cuida-ecg {
+  stroke-dasharray: 320;
+  stroke-dashoffset: 320;
+  animation: cuida-ecg-draw 2.2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-cuida-heart,
+  .animate-cuida-cross,
+  .animate-cuida-text,
+  .animate-cuida-ecg {
+    animation: none;
+    opacity: 1;
+    transform: none;
+    stroke-dashoffset: 0;
+  }
+}

@@ -420,7 +420,17 @@ export const adminApi = {
     return response.json();
   },
 
-  async updateEstafeta(token: string, id: number, data: { nome: string; email: string; telefone?: string; ativo: boolean }): Promise<any> {
+  async updateEstafeta(
+    token: string,
+    id: number,
+    data: {
+      ativo?: boolean;
+      telefone?: string | null;
+      tipo_veiculo?: 'moto' | 'carro' | 'bicicleta' | 'outro';
+      matricula?: string | null;
+      marca_modelo?: string | null;
+    }
+  ): Promise<any> {
     const response = await apiFetch(`${API_BASE}/estafetas/${id}`, {
       method: 'PUT',
       headers: {
@@ -433,6 +443,75 @@ export const adminApi = {
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
       throw new Error(error.error || 'Erro ao atualizar estafeta');
+    }
+
+    return response.json();
+  },
+
+  async avaliarCandidaturaEstafeta(
+    token: string,
+    id: number,
+    status: 'aprovada' | 'rejeitada',
+    motivo_rejeicao?: string
+  ): Promise<any> {
+    const response = await apiFetch(`${API_BASE}/estafetas/${id}/candidatura`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ status, motivo_rejeicao }),
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || 'Erro ao avaliar candidatura');
+    }
+
+    return response.json();
+  },
+
+  async deleteEstafeta(token: string, id: number): Promise<void> {
+    const response = await apiFetch(`${API_BASE}/estafetas/${id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || 'Erro ao eliminar estafeta');
+    }
+  },
+
+  async getRecargasEstafetas(token: string): Promise<any[]> {
+    const response = await apiFetch(`${API_BASE}/estafetas/recargas`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    if (!response.ok) {
+      throw new Error('Erro ao carregar recargas');
+    }
+
+    return response.json();
+  },
+
+  async confirmarRecargaEstafeta(
+    token: string,
+    id: number,
+    acao: 'confirmar' | 'rejeitar'
+  ): Promise<any> {
+    const response = await apiFetch(`${API_BASE}/estafetas/recargas/${id}/confirmar`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ acao }),
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || 'Erro ao processar recarga');
     }
 
     return response.json();

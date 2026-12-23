@@ -27,6 +27,64 @@
 
 ## Planeado
 
+### Admin/Farmácias — remover coluna "Responsável" e ativar botão de ações (…)
+- **Início:** 2026-12-23 11:58
+- **Conclusão:** 2026-12-23 12:05
+- **Estado:** concluído
+- **Ficheiros:** frontend/src/pages/admin/FarmaciasAdminPage.tsx
+- [x] Coluna "Responsável" já não existe na tabela (cabeçalhos: Farmácia, Localidade, Estado, Atualizado em, Ações)
+- [x] Botão "…" da linha abre o menu (Editar, Ver credenciais, Suspender, Excluir)
+- [x] Verificação no browser (login + `/admin/farmacias`, screenshot OK, 0 erros de consola) — o utilizador viaja uma versão antiga porque o dev server `:5173` tinha caído; reposto com `npm run admin`
+
+### App Android "cuida+ Estafetas" — Splash Animation (Coração + Cruz + Cuida+)
+- **Início:** 2026-12-23 12:21
+- **Conclusão:** 2026-12-23 12:25
+- **Estado:** concluído
+- **Ficheiros:** frontend/src/index.css, frontend/src/components/EstafetaSplash.tsx, frontend/src/routes/index.tsx
+- [x] Keyframes CSS da splash (`cuida-heart-beat`, `cuida-cross-pop`, `cuida-text-rise`) em `index.css`
+- [x] Componente `EstafetaSplash.tsx` (coração verde `#13A44B`, cruz médica branca, `Cuida+` + `App do parceiro de entregas`)
+- [x] Integrar no arranque da rota `/estafeta/*` e verificar (`tsc --noEmit` + `npm run cap:sync` OK)
+
+### App Android "cuida+ Estafetas" — Cadastramento por Etapas (4 passos)
+- **Início:** 2026-12-23 12:12
+- **Conclusão:** 2026-12-23 12:12
+- **Estado:** concluído
+- **Ficheiros:** frontend/src/pages/estafeta/RegistroEstafetaPage.tsx
+- [x] Dividir `RegistroEstafetaPage.tsx` em 4 etapas com validação por passo (Dados Pessoais → Veículo → Documentos BI/Livrete → Palavra-passe & Revisão)
+- [x] Verificação (`tsc --noEmit` + `npm run cap:sync` OK)
+
+### App Android "cuida+ Estafetas" — UI Mobile-App (Login, Registo e Painel com Bottom Nav)
+- **Início:** 2026-12-23 12:09
+- **Conclusão:** 2026-12-23 12:10
+- **Estado:** concluído
+- **Ficheiros:** frontend/src/pages/estafeta/{LoginEstafetaPage,RegistroEstafetaPage,index}.tsx
+- [x] Redesenhar `LoginEstafetaPage.tsx` no formato mobile-app (ecrã único escuro `#0F2E23`, logo `cuida+` centrada, inputs translúcidos, botão app)
+- [x] Alinhar `RegistroEstafetaPage.tsx` ao mesmo estilo mobile-app
+- [x] Adicionar bottom navigation bar (`Início`, `Carteira`, `Conta`) em `pages/estafeta/index.tsx`
+- [x] Verificação (`tsc --noEmit` + `cap:sync` OK)
+
+### App Android "cuida+ Estafetas" — Candidaturas (BI/Livrete), Deleção, Veículos e Recargas (≥500 AOA)
+- **Início:** 2026-12-23 11:38
+- **Conclusão:** 2026-12-23 11:43
+- **Estado:** concluído
+- **Ficheiros:** supabase/migrations/20261223_002_estafetas_candidaturas_recargas.sql, package.json, backend/src/middleware/upload.ts, backend/src/modules/{auth/routes,entregas/routes,admin/routes}.ts, frontend/src/pages/estafeta/{RegistroEstafetaPage,index}.tsx, frontend/src/pages/admin/EstafetasAdminPage.tsx, frontend/src/services/{estafetaApi,adminApi}.ts
+- [x] Migration `20261223_002_estafetas_candidaturas_recargas.sql` aplicada (`MIGRATION 002 OK`: `estafetas_perfis`, `estafetas_recargas` + RLS)
+- [x] Registo de estafeta com upload obrigatório de BI/Passaporte e Livrete (validação de magic bytes no backend) + candidatura `pendente`
+- [x] Painel Admin (`/admin/estafetas`): rever documentos, aprovar/rejeitar candidatura, editar telemóvel/veículo, eliminar conta e confirmar/rejeitar recargas
+- [x] Painel Estafeta (`/estafeta/dashboard`): estado da candidatura, saldo/recargas (mín. 500 AOA para receber chamadas), atualizar telemóvel/veículo e eliminar conta
+- [x] Scripts no `package.json` da raiz (`estafeta`, `build:estafeta`, `cap:sync`, `cap:open`)
+- [x] Verificação (`backend npm run build`, `frontend npx tsc --noEmit`, `npm run cap:sync` OK)
+
+### App Android "cuida+ Estafetas" — Fase 1 (Capacitor, Auth e Base de Dados)
+- **Início:** 2026-12-23 11:26
+- **Conclusão:** 2026-12-23 11:32
+- **Estado:** concluído
+- **Ficheiros:** supabase/migrations/20261223_001_estafetas_app.sql, frontend/capacitor.config.ts, frontend/android/, frontend/src/pages/estafeta/index.tsx, frontend/src/routes/index.tsx, frontend/src/services/estafetaApi.ts, frontend/src/utils/session.ts
+- [x] Migration `20261223_001_estafetas_app.sql` aplicada (`MIGRATION OK`: entregas + RLS + índice único entrega ativa, estafetas_estado, estafetas_dispositivos, entregas_eventos, despachos_log, push_notificacoes_log)
+- [x] Capacitor Android instalado e configurado (`ao.cuidamais.estafetas`, `dist-estafeta`, `frontend/android/`)
+- [x] Rotas `/estafeta` e `/estafeta/dashboard` protegidas + base de `pages/estafeta/index.tsx`, `estafetaApi.ts`, `API_BASE` em Login/Registro
+- [x] Verificação (`tsc --noEmit`, `build:estafeta`, `npx cap add android`, `npx cap sync android` OK)
+
 ### SKU automático + Gestão e reutilização de marcas entre farmácias
 - **Início:** 2026-12-21 11:14
 - **Conclusão:** 2026-12-21 11:18
